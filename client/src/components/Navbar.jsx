@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, X, Building2, FileSpreadsheet } from 'lucide-react';
+import { Menu, X, Building2, FileSpreadsheet, Wallet } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from './Logo';
 import { LANGUAGES } from '../i18n/translations';
@@ -11,14 +11,15 @@ export default function Navbar({
   onLangChange,
   budget,
   pendingCount,
-  apiMode,
+  apiStatus,
   onOpenDrawer,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const remaining = Math.max(0, budget.limit - budget.spent);
-  const usedRatio = budget.limit > 0 ? Math.min(100, (budget.spent / budget.limit) * 100) : 0;
-  const remainingRatio = budget.limit > 0 ? (remaining / budget.limit) * 100 : 0;
+  const hasBudget = Boolean(budget && budget.limit > 0);
+  const remaining = hasBudget ? Math.max(0, budget.limit - budget.spent) : 0;
+  const usedRatio = hasBudget ? Math.min(100, (budget.spent / budget.limit) * 100) : 0;
+  const remainingRatio = hasBudget ? (remaining / budget.limit) * 100 : 100;
 
   const barColor =
     remainingRatio < 15
@@ -26,6 +27,13 @@ export default function Navbar({
       : remainingRatio < 35
       ? 'bg-[#B45309]'
       : 'bg-[#059669]';
+
+  const statusDot =
+    apiStatus === 'online'
+      ? 'bg-[#059669]'
+      : apiStatus === 'loading'
+      ? 'bg-[#94A3B8] animate-pulse-subtle'
+      : 'bg-[#DC2626]';
 
   const navLinks = [
     { href: '#scan-invoice', label: t.nav.scan },
@@ -47,11 +55,7 @@ export default function Navbar({
             <Logo />
           </a>
           <span className="hidden items-center gap-1 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-[#475569] sm:inline-flex">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                apiMode === 'live' ? 'bg-[#059669]' : 'bg-[#B45309]'
-              }`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
             {t.brand.mode}
           </span>
         </div>
@@ -91,27 +95,37 @@ export default function Navbar({
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          <a
-            href="#budget-guard"
-            className="hidden flex-col rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-[#D1D5DB] md:flex"
-          >
-            <div className="flex items-center gap-1 whitespace-nowrap text-[10.5px] leading-none">
-              <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
-                {formatINR(remaining)}
-              </span>
-              <span className="text-[#94A3B8]">/</span>
-              <span className="font-mono text-[#64748B] tabular-nums">
-                {formatINR(budget.limit)}
-              </span>
-              <span className="hidden text-[#475569] 2xl:inline">{t.nav.remainingSuffix}</span>
-            </div>
-            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                style={{ width: `${Math.max(4, usedRatio)}%` }}
-              />
-            </div>
-          </a>
+          {hasBudget ? (
+            <a
+              href="#budget-guard"
+              className="hidden flex-col rounded-xl border border-[#E5E7EB] bg-white px-2.5 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-[#D1D5DB] md:flex"
+            >
+              <div className="flex items-center gap-1 whitespace-nowrap text-[10.5px] leading-none">
+                <span className="font-mono font-semibold text-[#0F172A] tabular-nums">
+                  {formatINR(remaining)}
+                </span>
+                <span className="text-[#94A3B8]">/</span>
+                <span className="font-mono text-[#64748B] tabular-nums">
+                  {formatINR(budget.limit)}
+                </span>
+                <span className="hidden text-[#475569] 2xl:inline">{t.nav.remainingSuffix}</span>
+              </div>
+              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                  style={{ width: `${usedRatio}%` }}
+                />
+              </div>
+            </a>
+          ) : (
+            <a
+              href="#budget-guard"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-[11.5px] font-semibold text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors hover:border-[#111827] hover:bg-[#FAF9F6] md:inline-flex"
+            >
+              <Wallet className="h-3.5 w-3.5 text-[#059669]" strokeWidth={1.75} />
+              {t.nav.setBudget}
+            </a>
+          )}
 
           <div
             className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
@@ -163,14 +177,30 @@ export default function Navbar({
             className="overflow-hidden border-t border-[#E5E7EB] bg-white xl:hidden"
           >
             <div className="space-y-1 px-4 py-3">
-              <div className="mb-2 flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 md:hidden">
-                <span className="text-xs font-medium text-[#475569]">
-                  {t.budget.remainingBudget}
-                </span>
-                <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
-                  {formatINR(remaining)} / {formatINR(budget.limit)}
-                </span>
-              </div>
+              {hasBudget ? (
+                <a
+                  href="#budget-guard"
+                  onClick={handleLinkClick}
+                  className="mb-2 flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 md:hidden"
+                >
+                  <span className="text-xs font-medium text-[#475569]">
+                    {t.budget.remainingBudget}
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+                    {formatINR(remaining)} / {formatINR(budget.limit)}
+                  </span>
+                </a>
+              ) : (
+                <a
+                  href="#budget-guard"
+                  onClick={handleLinkClick}
+                  className="mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#0F172A] md:hidden"
+                >
+                  <Wallet className="h-3.5 w-3.5 text-[#059669]" strokeWidth={1.75} />
+                  {t.nav.setBudget}
+                </a>
+              )}
+
               {navLinks.map((item) => (
                 <a
                   key={item.href}
@@ -186,6 +216,7 @@ export default function Navbar({
                   )}
                 </a>
               ))}
+
               <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#E5E7EB] pt-3">
                 <button
                   type="button"

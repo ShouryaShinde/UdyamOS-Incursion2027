@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Landmark,
   IndianRupee,
+  Inbox,
 } from 'lucide-react';
 import { formatDateTime, formatINR, getLocalizedReason, maskAccount } from '../utils/format';
 
@@ -39,37 +40,37 @@ export default function PendingApprovals({
             </p>
           </div>
 
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#B45309]" />
-            <span className="font-mono text-xs font-semibold text-[#92400E] tabular-nums">
-              {heldInvoices.length} {t.approvals.waitingCount}
-            </span>
-          </div>
+          {heldInvoices.length > 0 && (
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#B45309]" />
+              <span className="font-mono text-xs font-semibold text-[#92400E] tabular-nums">
+                {heldInvoices.length} {t.approvals.waitingCount}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-10">
           {heldInvoices.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5]/60 px-6 py-12 text-center"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#059669] text-white">
-                <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} />
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E5E7EB] bg-[#FAF9F6] text-[#475569]">
+                <Inbox className="h-5 w-5" strokeWidth={1.75} />
               </div>
-              <h3 className="mt-3 font-display text-lg font-bold text-[#065F46]">
+              <h3 className="mt-3.5 font-display text-base font-bold text-[#0F172A]">
                 {t.approvals.emptyTitle}
               </h3>
-              <p className="mt-1 max-w-md text-xs text-[#047857]">{t.approvals.emptySub}</p>
-            </motion.div>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
+                {t.approvals.emptySub}
+              </p>
+            </div>
           ) : (
             <div className="grid gap-5 lg:grid-cols-2">
               <AnimatePresence mode="popLayout">
                 {heldInvoices.map((inv) => {
                   const isBank = inv.holdType === 'BANK_MISMATCH';
-                  const diff = inv.amount - (inv.expectedAmount || inv.amount);
-                  const pct =
-                    inv.expectedAmount > 0 ? ((diff / inv.expectedAmount) * 100).toFixed(1) : '0.0';
+                  const expected = inv.expectedAmount ?? inv.amount;
+                  const diff = inv.amount - expected;
+                  const pct = expected > 0 ? ((diff / expected) * 100).toFixed(1) : '0.0';
 
                   return (
                     <motion.article
@@ -109,7 +110,7 @@ export default function PendingApprovals({
                             </span>
                           </div>
                           <span className="font-mono text-[11px] text-[#475569]">
-                            {inv.invoiceNumber} · {formatDateTime(inv.timestamp)}
+                            {inv.invoiceNumber || '—'} · {formatDateTime(inv.timestamp || inv.createdAt)}
                           </span>
                         </div>
 
@@ -120,7 +121,8 @@ export default function PendingApprovals({
                                 {inv.supplierName}
                               </h3>
                               <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
-                                {inv.poNumber} · GSTIN {inv.gstin}
+                                {inv.poNumber || '—'}
+                                {inv.gstin ? ` · GSTIN ${inv.gstin}` : ''}
                               </p>
                             </div>
                             <div className="text-right">
@@ -147,13 +149,13 @@ export default function PendingApprovals({
                                   {t.approvals.registeredLabel}
                                 </div>
                                 <p className="mt-1.5 text-xs font-semibold text-[#0F172A]">
-                                  {inv.registeredBankName}
+                                  {inv.registeredBankName || '—'}
                                 </p>
                                 <p className="mt-0.5 font-mono text-xs font-semibold text-[#065F46] tabular-nums">
                                   {maskAccount(inv.registeredAccount)}
                                 </p>
                                 <p className="font-mono text-[10.5px] text-[#047857]">
-                                  IFSC: {inv.registeredIfsc}
+                                  IFSC: {inv.registeredIfsc || '—'}
                                 </p>
                               </div>
 
@@ -169,13 +171,13 @@ export default function PendingApprovals({
                                   </span>
                                 </div>
                                 <p className="mt-1.5 text-xs font-semibold text-[#0F172A]">
-                                  {inv.bankName}
+                                  {inv.bankName || '—'}
                                 </p>
                                 <p className="mt-0.5 font-mono text-xs font-semibold text-[#DC2626] tabular-nums">
                                   {maskAccount(inv.bankAccount)}
                                 </p>
                                 <p className="font-mono text-[10.5px] text-[#B91C1C]">
-                                  IFSC: {inv.ifsc}
+                                  IFSC: {inv.ifsc || '—'}
                                 </p>
                               </div>
                             </div>
@@ -187,10 +189,10 @@ export default function PendingApprovals({
                                   {t.approvals.poExpected}
                                 </div>
                                 <p className="mt-1.5 font-mono text-sm font-bold text-[#0F172A] tabular-nums">
-                                  {formatINR(inv.expectedAmount)}
+                                  {formatINR(expected)}
                                 </p>
                                 <p className="font-mono text-[10px] text-[#64748B]">
-                                  {inv.poNumber}
+                                  {inv.poNumber || '—'}
                                 </p>
                               </div>
 
@@ -202,7 +204,7 @@ export default function PendingApprovals({
                                   {formatINR(inv.amount)}
                                 </p>
                                 <p className="font-mono text-[10px] text-[#92400E]">
-                                  {inv.invoiceNumber}
+                                  {inv.invoiceNumber || '—'}
                                 </p>
                               </div>
 
@@ -244,14 +246,16 @@ export default function PendingApprovals({
                           </button>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onInspectRules(inv)}
-                          className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#475569] transition-colors hover:text-[#0F172A]"
-                        >
-                          <ListChecks className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          {t.approvals.inspectBtn}
-                        </button>
+                        {Array.isArray(inv.ruleChecks) && inv.ruleChecks.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onInspectRules(inv)}
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#475569] transition-colors hover:text-[#0F172A]"
+                          >
+                            <ListChecks className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            {t.approvals.inspectBtn}
+                          </button>
+                        )}
                       </div>
                     </motion.article>
                   );

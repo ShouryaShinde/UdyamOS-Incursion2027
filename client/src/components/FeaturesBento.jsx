@@ -42,51 +42,51 @@ export default function FeaturesBento({ t }) {
 
             <div className="mt-5 overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#FAF9F6]">
               <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-white px-3.5 py-2 font-mono text-[10.5px] font-semibold text-[#64748B]">
-                <span>PO-2026-431 vs VSO-332</span>
-                <span className="text-[#B45309]">LINE-ITEM CHECK</span>
+                <span>PURCHASE ORDER vs INVOICE</span>
+                <span className="text-[#0F172A]">LINE-ITEM CHECK</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[400px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                      <th className="px-3.5 py-2">Item</th>
-                      <th className="px-2 py-2 text-right">PO Qty/Rate</th>
-                      <th className="px-2 py-2 text-right">Bill Rate</th>
-                      <th className="px-3.5 py-2 text-right">Status</th>
+                      <th className="px-3.5 py-2">Field</th>
+                      <th className="px-2 py-2 text-right">PO Reference</th>
+                      <th className="px-2 py-2 text-right">Invoice Field</th>
+                      <th className="px-3.5 py-2 text-right">Outcome</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E5E7EB] bg-white">
                     <tr>
                       <td className="px-3.5 py-2.5 font-medium text-[#0F172A]">
-                        Kolam Rice (25 kg)
+                        Quantity & Unit Rate
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono text-[#64748B] tabular-nums">
-                        5 × ₹1,420
+                      <td className="px-2 py-2.5 text-right font-mono text-[#64748B]">
+                        Agreed Qty × Rate
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono text-[#0F172A] tabular-nums">
-                        ₹1,420
+                      <td className="px-2 py-2.5 text-right font-mono text-[#0F172A]">
+                        Exact Match
                       </td>
                       <td className="px-3.5 py-2.5 text-right">
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669]">
                           <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
-                          MATCH
+                          PASS
                         </span>
                       </td>
                     </tr>
                     <tr>
                       <td className="px-3.5 py-2.5 font-medium text-[#0F172A]">
-                        Groundnut Oil 15L Tin
+                        Line Total Variance
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono text-[#64748B] tabular-nums">
-                        4 × ₹2,350
+                      <td className="px-2 py-2.5 text-right font-mono text-[#64748B]">
+                        PO Expected Total
                       </td>
-                      <td className="px-2 py-2.5 text-right font-mono font-semibold text-[#B45309] tabular-nums">
-                        ₹2,800
+                      <td className="px-2 py-2.5 text-right font-mono font-semibold text-[#B45309]">
+                        Above Tolerance
                       </td>
                       <td className="px-3.5 py-2.5 text-right">
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#B45309]">
                           <AlertTriangle className="h-3 w-3" strokeWidth={2} />
-                          +₹450
+                          HOLD
                         </span>
                       </td>
                     </tr>
@@ -110,24 +110,24 @@ export default function FeaturesBento({ t }) {
               <div className="flex items-center justify-between rounded-xl border border-[#A7F3D0] bg-[#ECFDF5]/60 px-3.5 py-2.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#065F46]">
-                    Registered
+                    Master File
                   </p>
                   <p className="font-mono text-xs font-semibold text-[#0F172A]">
-                    HDFC ****7319
+                    Registered A/C & IFSC
                   </p>
                 </div>
                 <span className="font-mono text-[10px] font-semibold text-[#059669]">
-                  HDFC0000492
+                  VERIFIED
                 </span>
               </div>
 
               <div className="flex items-center justify-between rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#991B1B]">
-                    New on Invoice
+                    Invoice Payee
                   </p>
                   <p className="font-mono text-xs font-semibold text-[#DC2626]">
-                    ICICI ****9034
+                    Changed / New A/C
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded bg-[#DC2626] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
@@ -152,23 +152,23 @@ export default function FeaturesBento({ t }) {
               <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-[#111827] px-3.5 py-2 text-white">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                  <span className="text-[11px] font-semibold">UdyamOS Bot</span>
+                  <span className="text-[11px] font-semibold">UdyamOS Companion</span>
                 </div>
                 <span className="font-mono text-[9.5px] text-white/70">WhatsApp Cloud</span>
               </div>
               <div className="space-y-2 p-3 text-[11px]">
-                <div className="ml-auto max-w-[82%] rounded-xl rounded-tr-sm bg-[#DCFCE7] px-3 py-2 text-[#14532D] shadow-xs">
-                  <p className="font-semibold">📷 MP-9104_bill.jpg</p>
-                  <p className="mt-0.5 text-[10px] opacity-80">Please verify Mahalaxmi bill</p>
+                <div className="ml-auto max-w-[82%] rounded-xl rounded-tr-sm bg-[#DCFCE7] px-3 py-2 text-[#14532D]">
+                  <p className="font-semibold">Bill photo / PDF</p>
+                  <p className="mt-0.5 text-[10px] opacity-80">Owner forwards supplier bill</p>
                 </div>
-                <div className="max-w-[90%] rounded-xl rounded-tl-sm border border-[#E5E7EB] bg-white px-3 py-2 text-[#0F172A] shadow-xs">
-                  <p className="font-bold text-[#DC2626]">Bank changed! Held ₹14,200</p>
+                <div className="max-w-[90%] rounded-xl rounded-tl-sm border border-[#E5E7EB] bg-white px-3 py-2 text-[#0F172A]">
+                  <p className="font-bold text-[#0F172A]">Plain-language verdict</p>
                   <p className="mt-0.5 text-[10.5px] text-[#475569]">
-                    HDFC ****7319 → ICICI ****9034. Reply APPROVE or REJECT.
+                    Summary of rule check & prompt to reply APPROVE or REJECT.
                   </p>
                 </div>
-                <div className="ml-auto flex w-fit items-center gap-1 rounded-xl rounded-tr-sm bg-[#DCFCE7] px-3 py-1.5 font-mono text-[10.5px] font-bold text-[#14532D] shadow-xs">
-                  REJECT
+                <div className="ml-auto flex w-fit items-center gap-1 rounded-xl rounded-tr-sm bg-[#DCFCE7] px-3 py-1.5 font-mono text-[10.5px] font-bold text-[#14532D]">
+                  APPROVE / REJECT
                   <CheckCheck className="h-3.5 w-3.5 text-[#059669]" strokeWidth={2} />
                 </div>
               </div>
@@ -198,12 +198,12 @@ export default function FeaturesBento({ t }) {
                 </p>
                 <div className="mt-2.5 space-y-1.5 font-mono text-[10.5px] text-[#64748B]">
                   <div className="flex justify-between">
-                    <span>Supplier Name</span>
-                    <span className="text-[#059669]">98%</span>
+                    <span>Field Extraction</span>
+                    <span>JSON Schema</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Invoice # / Amount</span>
-                    <span className="text-[#059669]">99%</span>
+                    <span>Uncertainty Handling</span>
+                    <span>Per-field Score</span>
                   </div>
                 </div>
                 <p className="mt-2.5 text-[10.5px] font-medium text-[#64748B]">
@@ -228,10 +228,10 @@ export default function FeaturesBento({ t }) {
                   100% Deterministic Verdict
                 </p>
                 <div className="mt-2.5 space-y-1 font-mono text-[10.5px] text-white/80">
-                  <p>✓ PO Variance ≤ ₹1</p>
-                  <p>✓ Bank A/C & IFSC exact</p>
-                  <p>✓ Duplicate hash clear</p>
-                  <p>✓ Weekly cap sufficient</p>
+                  <p>✓ PO Variance Guard</p>
+                  <p>✓ Bank A/C & IFSC Match</p>
+                  <p>✓ Duplicate Hash Check</p>
+                  <p>✓ Weekly Spend Cap</p>
                 </div>
               </div>
             </div>
@@ -252,11 +252,11 @@ export default function FeaturesBento({ t }) {
                   Composite Hash Key
                 </p>
                 <p className="font-mono text-xs font-semibold text-[#0F172A]">
-                  SHREE-GANESH · INV-2041 · ₹18,500
+                  Supplier + Invoice # + Amount
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 font-mono text-[10px] font-bold text-[#DC2626]">
-                100% MATCH · BLOCKED
+                DUPLICATE GUARD
               </span>
             </div>
           </article>
@@ -274,19 +274,19 @@ export default function FeaturesBento({ t }) {
               <div className="rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2">
                 <span className="font-mono text-[10px] font-bold text-[#64748B]">EN</span>
                 <p className="mt-0.5 text-[11px] font-medium text-[#0F172A]">
-                  Already paid on 18 Dec.
+                  Plain English
                 </p>
               </div>
               <div className="rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2">
                 <span className="font-mono text-[10px] font-bold text-[#64748B]">हिं</span>
                 <p className="mt-0.5 text-[11px] font-medium text-[#0F172A]">
-                  18 दिसम्बर को भुगतान हो चुका।
+                  आसान हिंदी
                 </p>
               </div>
               <div className="rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2">
                 <span className="font-mono text-[10px] font-bold text-[#64748B]">मरा</span>
                 <p className="mt-0.5 text-[11px] font-medium text-[#0F172A]">
-                  18 डिसेंबरला पेमेंट झाले.
+                  सोपी मराठी
                 </p>
               </div>
             </div>

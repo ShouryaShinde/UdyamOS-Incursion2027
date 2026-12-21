@@ -9,24 +9,28 @@ const NUMBER_FORMATTER = new Intl.NumberFormat('en-IN', {
 });
 
 export function formatINR(amount) {
-  const num = Number(amount) || 0;
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '—';
   return INR_FORMATTER.format(num);
 }
 
 export function formatIndianNumber(amount) {
-  const num = Number(amount) || 0;
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '—';
   return NUMBER_FORMATTER.format(num);
 }
 
 export function maskAccount(accountNumber = '') {
-  const clean = String(accountNumber).replace(/\s+/g, '');
+  const clean = String(accountNumber || '').replace(/\s+/g, '');
+  if (!clean) return '—';
   if (clean.length <= 4) return `****${clean}`;
   return `****${clean.slice(-4)}`;
 }
 
 export function formatDateTime(isoString) {
+  if (!isoString) return '—';
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
+  if (Number.isNaN(date.getTime())) return String(isoString);
   return date.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -37,8 +41,9 @@ export function formatDateTime(isoString) {
 }
 
 export function formatShortDate(isoString) {
+  if (!isoString) return '—';
   const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) return isoString;
+  if (Number.isNaN(date.getTime())) return String(isoString);
   return date.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -47,6 +52,8 @@ export function formatShortDate(isoString) {
 }
 
 export function exportLogsToCSV(invoices) {
+  if (!Array.isArray(invoices) || invoices.length === 0) return;
+
   const headers = [
     'Date/Time',
     'Supplier',
@@ -64,12 +71,12 @@ export function exportLogsToCSV(invoices) {
   };
 
   const rows = invoices.map((inv) => [
-    formatDateTime(inv.timestamp),
-    inv.supplierName,
-    inv.invoiceNumber,
+    formatDateTime(inv.timestamp || inv.createdAt),
+    inv.supplierName || '',
+    inv.invoiceNumber || '',
     inv.poNumber || 'N/A',
-    inv.amount,
-    inv.decision,
+    inv.amount ?? 0,
+    inv.decision || '',
     inv.reason?.en || inv.plainReason || '',
     inv.razorpayPayoutId || 'N/A',
   ]);
@@ -90,21 +97,23 @@ export function exportLogsToCSV(invoices) {
 }
 
 export function downloadSummaryReport(invoices, budget, reserved) {
+  if (!Array.isArray(invoices) || invoices.length === 0) return;
+
   const paidTotal = invoices
     .filter((inv) => inv.decision === 'PAID')
-    .reduce((acc, inv) => acc + inv.amount, 0);
+    .reduce((acc, inv) => acc + (Number(inv.amount) || 0), 0);
   const heldCount = invoices.filter((inv) => inv.decision === 'HELD').length;
   const blockedCount = invoices.filter((inv) => inv.decision === 'BLOCKED').length;
-  const remaining = Math.max(0, budget.limit - budget.spent);
+  const remaining = budget ? Math.max(0, budget.limit - budget.spent) : null;
 
   const lines = [
     'UdyamOS Payment Agent — Weekly Audit Summary (TEST MODE)',
     `Generated: ${new Date().toLocaleString('en-IN')}`,
     '----------------------------------------------------------------',
-    `Weekly Spend Cap      : ${formatINR(budget.limit)}`,
-    `Paid This Week        : ${formatINR(budget.spent)}`,
+    `Weekly Spend Cap      : ${budget ? formatINR(budget.limit) : 'Not configured'}`,
+    `Paid This Week        : ${budget ? formatINR(budget.spent) : '—'}`,
     `Reserved / Held       : ${formatINR(reserved)}`,
-    `Remaining vs Cap      : ${formatINR(remaining)}`,
+    `Remaining vs Cap      : ${remaining !== null ? formatINR(remaining) : '—'}`,
     `Total Records Logged  : ${invoices.length}`,
     `Held for Owner Review : ${heldCount}`,
     `Blocked Automatically : ${blockedCount}`,
@@ -114,7 +123,7 @@ export function downloadSummaryReport(invoices, budget, reserved) {
     'DETAILED TRANSACTIONS:',
     ...invoices.map(
       (inv, idx) =>
-        `${idx + 1}. [${inv.decision}] ${inv.invoiceNumber} | ${inv.supplierName} | ${formatINR(inv.amount)} | ${inv.reason?.en || inv.plainReason || ''}`
+        `${idx + 1}. [${inv.decision}] ${inv.invoiceNumber || 'N/A'} | ${inv.supplierName || 'Unknown'} | ${formatINR(inv.amount)} | ${inv.reason?.en || inv.plainReason || ''}`
     ),
     '',
     'Note: Simulated payouts run strictly in Razorpay Test Mode.',
@@ -133,15 +142,19 @@ export function downloadSummaryReport(invoices, budget, reserved) {
 
 export function downloadReceiptSummary(invoice) {
   if (!invoice) return;
+  const safeName = String(invoice.invoiceNumber || invoice.id || 'payout')
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, '');
+
   const lines = [
     'UdyamOS — Razorpay Test Payout Voucher',
     '================================================',
     `Status            : ${invoice.decision} (TEST MODE)`,
     `Receipt / Test ID : ${invoice.razorpayPayoutId || 'N/A'}`,
-    `Date & Time       : ${formatDateTime(invoice.timestamp)}`,
-    `Supplier          : ${invoice.supplierName}`,
+    `Date & Time       : ${formatDateTime(invoice.timestamp || invoice.createdAt)}`,
+    `Supplier          : ${invoice.supplierName || 'N/A'}`,
     `GSTIN             : ${invoice.gstin || 'N/A'}`,
-    `Invoice Number    : ${invoice.invoiceNumber}`,
+    `Invoice Number    : ${invoice.invoiceNumber || 'N/A'}`,
     `PO Reference      : ${invoice.poNumber || 'N/A'}`,
     `Amount            : ${formatINR(invoice.amount)}`,
     `Beneficiary Bank  : ${invoice.bankName || 'N/A'}`,
@@ -156,7 +169,7 @@ export function downloadReceiptSummary(invoice) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `receipt-${invoice.invoiceNumber.toLowerCase()}.txt`;
+  anchor.download = `receipt-${safeName}.txt`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

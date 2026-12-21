@@ -70,7 +70,7 @@ export default function ReceiptModal({ modalState, onClose, t, lang }) {
                         {t.scanner.verdicts.PAID}
                       </p>
                       <p className="font-mono text-xs text-[#047857]">
-                        {invoice.razorpayPayoutId || 'pout_TestVerified'}
+                        {invoice.razorpayPayoutId || '—'}
                       </p>
                     </div>
                   </div>
@@ -82,39 +82,41 @@ export default function ReceiptModal({ modalState, onClose, t, lang }) {
                 <dl className="mt-4 divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] text-xs">
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">Beneficiary</dt>
-                    <dd className="font-semibold text-[#0F172A]">{invoice.supplierName}</dd>
+                    <dd className="font-semibold text-[#0F172A]">{invoice.supplierName || '—'}</dd>
                   </div>
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">GSTIN</dt>
-                    <dd className="font-mono text-[#0F172A]">{invoice.gstin}</dd>
+                    <dd className="font-mono text-[#0F172A]">{invoice.gstin || '—'}</dd>
                   </div>
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">Invoice / PO</dt>
                     <dd className="font-mono font-semibold text-[#0F172A]">
-                      {invoice.invoiceNumber} · {invoice.poNumber}
+                      {invoice.invoiceNumber || '—'} · {invoice.poNumber || '—'}
                     </dd>
                   </div>
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">Bank Account</dt>
                     <dd className="font-mono text-[#0F172A]">
-                      {invoice.bankName} {maskAccount(invoice.bankAccount)}
+                      {[invoice.bankName, maskAccount(invoice.bankAccount)].filter(Boolean).join(' ')}
                     </dd>
                   </div>
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">IFSC Code</dt>
-                    <dd className="font-mono text-[#0F172A]">{invoice.ifsc}</dd>
+                    <dd className="font-mono text-[#0F172A]">{invoice.ifsc || '—'}</dd>
                   </div>
                   <div className="flex justify-between px-4 py-2.5">
                     <dt className="text-[#64748B]">Timestamp</dt>
                     <dd className="font-mono text-[#0F172A]">
-                      {formatDateTime(invoice.timestamp)}
+                      {formatDateTime(invoice.timestamp || invoice.createdAt)}
                     </dd>
                   </div>
                 </dl>
 
-                <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">
-                  {getLocalizedReason(invoice, lang)}
-                </p>
+                {getLocalizedReason(invoice, lang) && (
+                  <p className="mt-3 text-[11px] leading-relaxed text-[#64748B]">
+                    {getLocalizedReason(invoice, lang)}
+                  </p>
+                )}
 
                 <div className="mt-5 flex flex-wrap justify-end gap-2">
                   <button
@@ -138,9 +140,9 @@ export default function ReceiptModal({ modalState, onClose, t, lang }) {
               <div className="p-5">
                 <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-4 py-3">
                   <div>
-                    <p className="text-sm font-bold text-[#0F172A]">{invoice.supplierName}</p>
+                    <p className="text-sm font-bold text-[#0F172A]">{invoice.supplierName || '—'}</p>
                     <p className="font-mono text-[11px] text-[#64748B]">
-                      {invoice.invoiceNumber} · {invoice.poNumber}
+                      {invoice.invoiceNumber || '—'} · {invoice.poNumber || '—'}
                     </p>
                   </div>
                   <p className="font-mono text-base font-bold text-[#0F172A] tabular-nums">
@@ -179,9 +181,11 @@ export default function ReceiptModal({ modalState, onClose, t, lang }) {
                   })}
                 </div>
 
-                <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 py-2.5 text-xs text-[#334155]">
-                  {getLocalizedReason(invoice, lang)}
-                </div>
+                {getLocalizedReason(invoice, lang) && (
+                  <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 py-2.5 text-xs text-[#334155]">
+                    {getLocalizedReason(invoice, lang)}
+                  </div>
+                )}
 
                 <div className="mt-5 flex justify-end">
                   <button

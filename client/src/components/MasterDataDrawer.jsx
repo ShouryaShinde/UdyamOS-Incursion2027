@@ -11,6 +11,26 @@ import {
 } from 'lucide-react';
 import { formatINR, formatShortDate, maskAccount } from '../utils/format';
 
+const EMPTY_SUPPLIER = {
+  name: '',
+  category: '',
+  city: '',
+  gstin: '',
+  bankName: '',
+  accountNumber: '',
+  ifsc: '',
+  phone: '',
+};
+
+const EMPTY_PO = {
+  poNumber: '',
+  supplierId: '',
+  supplierName: '',
+  itemName: '',
+  qty: '',
+  unitPrice: '',
+};
+
 export default function MasterDataDrawer({
   isOpen,
   activeTab,
@@ -19,84 +39,60 @@ export default function MasterDataDrawer({
   t,
   suppliers,
   purchaseOrders,
+  isSubmitting,
   onAddSupplier,
   onAddPo,
 }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [expandedPoId, setExpandedPoId] = useState(null);
-
-  const [supForm, setSupForm] = useState({
-    name: '',
-    category: 'General Grocery',
-    city: 'Pune, MH',
-    gstin: '',
-    bankName: 'HDFC Bank',
-    accountNumber: '',
-    ifsc: '',
-    phone: '',
-  });
-
-  const [poForm, setPoForm] = useState({
-    poNumber: 'PO-2026-448',
-    supplierId: suppliers[0]?.id || '',
-    itemName: '',
-    qty: '10',
-    unitPrice: '500',
-  });
+  const [supForm, setSupForm] = useState(EMPTY_SUPPLIER);
+  const [poForm, setPoForm] = useState(EMPTY_PO);
 
   const handleTabSwitch = (nextTab) => {
     setShowAddForm(false);
     onTabChange(nextTab);
   };
 
-  const handleSubmitSupplier = (e) => {
+  const handleSubmitSupplier = async (e) => {
     e.preventDefault();
     if (!supForm.name.trim() || !supForm.accountNumber.trim() || !supForm.ifsc.trim()) return;
-    onAddSupplier({
-      ...supForm,
+    const ok = await onAddSupplier({
       name: supForm.name.trim(),
-      gstin: supForm.gstin.trim() || '27AABCU9603R1ZM',
-      ifsc: supForm.ifsc.trim().toUpperCase(),
+      category: supForm.category.trim(),
+      city: supForm.city.trim(),
+      gstin: supForm.gstin.trim().toUpperCase(),
+      bankName: supForm.bankName.trim(),
       accountNumber: supForm.accountNumber.trim(),
-      phone: supForm.phone.trim() || '+91 98000 00000',
+      ifsc: supForm.ifsc.trim().toUpperCase(),
+      phone: supForm.phone.trim(),
     });
-    setSupForm({
-      name: '',
-      category: 'General Grocery',
-      city: 'Pune, MH',
-      gstin: '',
-      bankName: 'HDFC Bank',
-      accountNumber: '',
-      ifsc: '',
-      phone: '',
-    });
-    setShowAddForm(false);
+    if (ok) {
+      setSupForm(EMPTY_SUPPLIER);
+      setShowAddForm(false);
+    }
   };
 
-  const handleSubmitPo = (e) => {
+  const handleSubmitPo = async (e) => {
     e.preventDefault();
     const qty = Number(poForm.qty) || 0;
     const unitPrice = Number(poForm.unitPrice) || 0;
     const total = qty * unitPrice;
-    const supplier = suppliers.find((s) => s.id === poForm.supplierId) || suppliers[0];
-    if (!poForm.itemName.trim() || total <= 0 || !supplier) return;
+    const matchedSupplier = suppliers.find((s) => s.id === poForm.supplierId);
+    const resolvedName = matchedSupplier?.name || poForm.supplierName.trim();
+    if (!poForm.poNumber.trim() || !poForm.itemName.trim() || total <= 0 || !resolvedName) return;
 
-    onAddPo({
-      poNumber: poForm.poNumber.trim() || `PO-2026-${Math.floor(450 + Math.random() * 99)}`,
-      supplierId: supplier.id,
-      supplierName: supplier.name,
+    const ok = await onAddPo({
+      poNumber: poForm.poNumber.trim().toUpperCase(),
+      supplierId: matchedSupplier?.id || undefined,
+      supplierName: resolvedName,
       totalAmount: total,
       items: [{ name: poForm.itemName.trim(), qty, unitPrice, total }],
     });
 
-    setPoForm({
-      poNumber: `PO-2026-${Math.floor(460 + Math.random() * 90)}`,
-      supplierId: suppliers[0]?.id || '',
-      itemName: '',
-      qty: '10',
-      unitPrice: '500',
-    });
-    setShowAddForm(false);
+    if (ok) {
+      setPoForm(EMPTY_PO);
+      setShowAddForm(false);
+    }
   };
 
   return (
@@ -127,8 +123,8 @@ export default function MasterDataDrawer({
                 </h2>
                 <p className="mt-0.5 text-[11px] text-[#64748B]">
                   {activeTab === 'suppliers'
-                    ? `${suppliers.length} verified records`
-                    : `${purchaseOrders.length} total purchase orders`}
+                    ? `${suppliers.length} records`
+                    : `${purchaseOrders.length} records`}
                 </p>
               </div>
               <button
@@ -195,7 +191,7 @@ export default function MasterDataDrawer({
                         </p>
                         <input
                           required
-                          placeholder="Supplier Business Name"
+                          placeholder="Supplier business name"
                           value={supForm.name}
                           onChange={(e) => setSupForm({ ...supForm, name: e.target.value })}
                           className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
@@ -216,13 +212,13 @@ export default function MasterDataDrawer({
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <input
-                            placeholder="GSTIN (optional)"
+                            placeholder="GSTIN"
                             value={supForm.gstin}
                             onChange={(e) => setSupForm({ ...supForm, gstin: e.target.value })}
-                            className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
+                            className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs uppercase focus:border-[#111827] focus:bg-white focus:outline-none"
                           />
                           <input
-                            placeholder="Bank Name"
+                            placeholder="Bank name"
                             value={supForm.bankName}
                             onChange={(e) => setSupForm({ ...supForm, bankName: e.target.value })}
                             className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
@@ -231,7 +227,7 @@ export default function MasterDataDrawer({
                         <div className="grid grid-cols-2 gap-2">
                           <input
                             required
-                            placeholder="Account Number"
+                            placeholder="Account number"
                             value={supForm.accountNumber}
                             onChange={(e) =>
                               setSupForm({ ...supForm, accountNumber: e.target.value })
@@ -240,12 +236,18 @@ export default function MasterDataDrawer({
                           />
                           <input
                             required
-                            placeholder="IFSC Code"
+                            placeholder="IFSC code"
                             value={supForm.ifsc}
                             onChange={(e) => setSupForm({ ...supForm, ifsc: e.target.value })}
                             className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs uppercase focus:border-[#111827] focus:bg-white focus:outline-none"
                           />
                         </div>
+                        <input
+                          placeholder="Phone number (optional)"
+                          value={supForm.phone}
+                          onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })}
+                          className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
+                        />
                         <div className="flex justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -256,9 +258,10 @@ export default function MasterDataDrawer({
                           </button>
                           <button
                             type="submit"
-                            className="cursor-pointer rounded-lg bg-[#111827] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937]"
+                            disabled={isSubmitting}
+                            className="cursor-pointer rounded-lg bg-[#111827] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] disabled:opacity-45"
                           >
-                            {t.drawer.saveBtn}
+                            {isSubmitting ? t.drawer.savingBtn : t.drawer.saveBtn}
                           </button>
                         </div>
                       </form>
@@ -270,26 +273,40 @@ export default function MasterDataDrawer({
                         <div className="grid grid-cols-2 gap-2">
                           <input
                             required
-                            placeholder="PO Number"
+                            placeholder="PO number"
                             value={poForm.poNumber}
                             onChange={(e) => setPoForm({ ...poForm, poNumber: e.target.value })}
-                            className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
+                            className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs uppercase focus:border-[#111827] focus:bg-white focus:outline-none"
                           />
-                          <select
-                            value={poForm.supplierId}
-                            onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
-                            className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-2.5 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
-                          >
-                            {suppliers.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
+                          {suppliers.length > 0 ? (
+                            <select
+                              required
+                              value={poForm.supplierId}
+                              onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
+                              className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-2.5 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
+                            >
+                              <option value="">Select supplier</option>
+                              {suppliers.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              required
+                              placeholder="Supplier name"
+                              value={poForm.supplierName}
+                              onChange={(e) =>
+                                setPoForm({ ...poForm, supplierName: e.target.value })
+                              }
+                              className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
+                            />
+                          )}
                         </div>
                         <input
                           required
-                          placeholder="Line Item Description (e.g. Basmati Rice 25kg)"
+                          placeholder="Line item description"
                           value={poForm.itemName}
                           onChange={(e) => setPoForm({ ...poForm, itemName: e.target.value })}
                           className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
@@ -308,7 +325,7 @@ export default function MasterDataDrawer({
                             required
                             type="number"
                             min="1"
-                            placeholder="Unit Price (₹)"
+                            placeholder="Unit price (INR)"
                             value={poForm.unitPrice}
                             onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })}
                             className="w-full rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 font-mono text-xs tabular-nums focus:border-[#111827] focus:bg-white focus:outline-none"
@@ -316,7 +333,8 @@ export default function MasterDataDrawer({
                         </div>
                         <div className="flex items-center justify-between pt-1">
                           <span className="font-mono text-xs font-bold text-[#0F172A] tabular-nums">
-                            Total: {formatINR((Number(poForm.qty) || 0) * (Number(poForm.unitPrice) || 0))}
+                            Total:{' '}
+                            {formatINR((Number(poForm.qty) || 0) * (Number(poForm.unitPrice) || 0))}
                           </span>
                           <div className="flex gap-2">
                             <button
@@ -328,9 +346,10 @@ export default function MasterDataDrawer({
                             </button>
                             <button
                               type="submit"
-                              className="cursor-pointer rounded-lg bg-[#111827] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937]"
+                              disabled={isSubmitting}
+                              className="cursor-pointer rounded-lg bg-[#111827] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1F2937] disabled:opacity-45"
                             >
-                              {t.drawer.saveBtn}
+                              {isSubmitting ? t.drawer.savingBtn : t.drawer.saveBtn}
                             </button>
                           </div>
                         </div>
@@ -341,48 +360,81 @@ export default function MasterDataDrawer({
               </AnimatePresence>
 
               {activeTab === 'suppliers' ? (
-                <div className="space-y-3">
-                  {suppliers.map((sup) => (
-                    <div
-                      key={sup.id}
-                      className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="text-sm font-bold text-[#0F172A]">{sup.name}</h3>
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">
-                            {sup.category} · {sup.city}
-                          </p>
-                        </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669]">
-                          <ShieldCheck className="h-3 w-3" strokeWidth={2} />
-                          {t.drawer.verifiedBadge}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] p-2.5 text-[11px]">
-                        <div>
-                          <span className="text-[10px] text-[#64748B]">Bank & A/C</span>
-                          <p className="font-semibold text-[#0F172A]">{sup.bankName}</p>
-                          <p className="font-mono text-[#334155]">
-                            {maskAccount(sup.accountNumber)}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-[#64748B]">IFSC & GSTIN</span>
-                          <p className="font-mono font-semibold text-[#0F172A]">{sup.ifsc}</p>
-                          <p className="truncate font-mono text-[10px] text-[#64748B]">
-                            {sup.gstin}
-                          </p>
-                        </div>
-                      </div>
+                suppliers.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E5E7EB] bg-[#FAF9F6] text-[#64748B]">
+                      <Building2 className="h-5 w-5" strokeWidth={1.75} />
                     </div>
-                  ))}
+                    <h3 className="mt-3 font-display text-sm font-bold text-[#0F172A]">
+                      {t.drawer.emptySuppliersTitle}
+                    </h3>
+                    <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#64748B]">
+                      {t.drawer.emptySuppliersSub}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {suppliers.map((sup) => (
+                      <div
+                        key={sup.id}
+                        className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#0F172A]">{sup.name}</h3>
+                            {(sup.category || sup.city) && (
+                              <p className="mt-0.5 text-[11px] text-[#64748B]">
+                                {[sup.category, sup.city].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                          {sup.verified !== false && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669]">
+                              <ShieldCheck className="h-3 w-3" strokeWidth={2} />
+                              {t.drawer.verifiedBadge}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] p-2.5 text-[11px]">
+                          <div>
+                            <span className="text-[10px] text-[#64748B]">Bank & A/C</span>
+                            <p className="font-semibold text-[#0F172A]">{sup.bankName || '—'}</p>
+                            <p className="font-mono text-[#334155]">
+                              {maskAccount(sup.accountNumber)}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#64748B]">IFSC & GSTIN</span>
+                            <p className="font-mono font-semibold text-[#0F172A]">
+                              {sup.ifsc || '—'}
+                            </p>
+                            <p className="truncate font-mono text-[10px] text-[#64748B]">
+                              {sup.gstin || '—'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : purchaseOrders.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5E1] bg-white px-6 py-12 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E5E7EB] bg-[#FAF9F6] text-[#64748B]">
+                    <FileSpreadsheet className="h-5 w-5" strokeWidth={1.75} />
+                  </div>
+                  <h3 className="mt-3 font-display text-sm font-bold text-[#0F172A]">
+                    {t.drawer.emptyPosTitle}
+                  </h3>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#64748B]">
+                    {t.drawer.emptyPosSub}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {purchaseOrders.map((po) => {
                     const expanded = expandedPoId === po.id;
+                    const items = Array.isArray(po.items) ? po.items : [];
                     return (
                       <div
                         key={po.id}
@@ -400,21 +452,22 @@ export default function MasterDataDrawer({
                               </span>
                               <span
                                 className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold ${
-                                  po.status === 'OPEN'
-                                    ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
-                                    : 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
+                                  po.status === 'MATCHED'
+                                    ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
+                                    : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
                                 }`}
                               >
-                                {po.status === 'OPEN'
-                                  ? t.drawer.openBadge
-                                  : t.drawer.matchedBadge}
+                                {po.status === 'MATCHED'
+                                  ? t.drawer.matchedBadge
+                                  : t.drawer.openBadge}
                               </span>
                             </div>
                             <p className="mt-1 truncate text-xs font-medium text-[#334155]">
                               {po.supplierName}
                             </p>
                             <p className="mt-0.5 text-[10.5px] text-[#64748B]">
-                              {formatShortDate(po.date)} · {po.items.length} {t.drawer.itemsLabel}
+                              {formatShortDate(po.date || po.createdAt)} · {items.length}{' '}
+                              {t.drawer.itemsLabel}
                             </p>
                           </div>
 
@@ -430,10 +483,10 @@ export default function MasterDataDrawer({
                           </div>
                         </button>
 
-                        {expanded && (
+                        {expanded && items.length > 0 && (
                           <div className="border-t border-[#E5E7EB] bg-[#FAF9F6] px-4 py-3">
                             <div className="space-y-1.5">
-                              {po.items.map((item, idx) => (
+                              {items.map((item, idx) => (
                                 <div
                                   key={idx}
                                   className="flex items-center justify-between text-xs"

@@ -9,8 +9,9 @@ export const TRANSLATIONS = {
     brand: {
       name: 'UdyamOS',
       mode: 'TEST MODE',
-      apiDemo: 'Demo Sandbox',
-      apiLive: 'API Connected',
+      apiOnline: 'API Connected',
+      apiOffline: 'API Offline',
+      apiLoading: 'Connecting...',
     },
     nav: {
       scan: 'Scan Invoice',
@@ -21,6 +22,7 @@ export const TRANSLATIONS = {
       suppliers: 'Suppliers',
       pos: 'Purchase Orders',
       remainingSuffix: 'remaining',
+      setBudget: 'Set Weekly Budget',
       menu: 'Menu',
     },
     hero: {
@@ -28,31 +30,22 @@ export const TRANSLATIONS = {
       headline: 'Upload a supplier bill. Pay only what’s safe.',
       subtext:
         'AI extracts every field from a photo, PDF, or WhatsApp text bill — then fixed safety rules verify Purchase Orders, bank accounts, duplicates, and weekly budgets before a single rupee moves.',
-      demoLabel: 'Try the 5-Case Demo',
-      demoSub: 'Click any scenario to load a real sample bill and watch the 6-step check live.',
+      howTitle: 'What happens when you upload a bill',
+      points: [
+        {
+          title: 'AI extracts invoice fields with confidence scores',
+          desc: 'Reads supplier name, invoice number, amount, PO reference, bank A/C, and IFSC from photos, PDFs, or pasted text.',
+        },
+        {
+          title: 'Deterministic rules verify PO, bank, duplicates & budget',
+          desc: 'Strict checks compare line items against open Purchase Orders, registered bank accounts, paid history, and your weekly spend cap.',
+        },
+        {
+          title: 'Safe bills pay in test mode; risky bills hold for approval',
+          desc: 'Exact matches clear cleanly; mismatches, changed bank details, or budget overruns pause immediately for your review.',
+        },
+      ],
       trustNote: 'Zero silent auto-pays on changed bank details or mismatched bills.',
-      scenarios: {
-        matching: {
-          title: 'Matching Invoice',
-          outcome: 'Auto-Paid (Test)',
-        },
-        duplicate: {
-          title: 'Duplicate Bill',
-          outcome: 'Blocked',
-        },
-        wrong_amount: {
-          title: 'Wrong Amount',
-          outcome: 'Flagged & Held',
-        },
-        changed_bank: {
-          title: 'Changed Bank Details',
-          outcome: 'Fraud Alert',
-        },
-        over_budget: {
-          title: 'Over Weekly Budget',
-          outcome: 'Budget Guard',
-        },
-      },
     },
     scanner: {
       tabUpload: 'Upload Bill',
@@ -62,13 +55,17 @@ export const TRANSLATIONS = {
       browseBtn: 'Choose File',
       cameraBtn: 'Use Camera',
       pastePlaceholder:
-        'Paste a WhatsApp or SMS supplier bill here...\n\nExample:\nShree Ganesh Agro Traders\nINV-2099 | PO-2026-412\nAmount: ₹11,800\nBank A/C: 50200018494821 | IFSC: HDFC0001248',
+        'Paste a supplier invoice from WhatsApp or SMS here...\n\nFormat:\n<Supplier Name>\n<Invoice #> | <PO #>\nAmount: <Total>\nBank A/C: <Account Number> | IFSC: <IFSC Code>',
       pasteBtn: 'Run Safety Checks',
+      uploadingLabel: 'Uploading invoice & running backend verification...',
       scanningLabel: 'Reading bill fields with AI OCR...',
       checkingLabel: 'Evaluating deterministic rules...',
       extractedTitle: 'Extracted Fields & Confidence',
       scanAnother: 'Scan Another Bill',
       pipelineTitle: '6-Step Live Verification Pipeline',
+      awaitingTitle: 'File uploaded to server',
+      awaitingBody:
+        'Your document was saved securely at /uploads. Once the backend returns OCR extraction and rule results, they will appear here automatically.',
       fields: {
         supplier: 'Supplier Name',
         invoiceNumber: 'Invoice #',
@@ -95,20 +92,18 @@ export const TRANSLATIONS = {
         approveNow: 'Approve & Pay (Test)',
         rejectNow: 'Reject & Block',
         inspectRules: 'Inspect Rule Breakdown',
-        jumpQueue: 'Open in Hold Queue',
       },
-      demoDisclaimer: 'Simulated OCR preview ready. Real file uploads run live parsing.',
-      sampleBillBadge: 'SAMPLE GST BILL',
       uploadedBillBadge: 'UPLOADED DOCUMENT',
       textBillBadge: 'WHATSAPP / SMS TEXT',
+      processedBillBadge: 'PROCESSED BILL',
     },
     approvals: {
       sectionTag: '01',
       title: 'Pending Owner Approvals',
       subtitle:
         'Flagged invoices are paused safely here until you review the exact difference and decide. Money never moves automatically on risk.',
-      emptyTitle: 'All clear — no bills waiting',
-      emptySub: 'Every flagged supplier bill has been reviewed. Upload a bill or run a demo scenario to test the hold queue.',
+      emptyTitle: 'No invoices waiting for approval',
+      emptySub: 'No invoices waiting for approval. Flagged bills from your uploads will appear here.',
       registeredLabel: 'Registered on File',
       invoiceLabel: 'Found on Invoice',
       mismatchTag: 'MISMATCH',
@@ -135,6 +130,11 @@ export const TRANSLATIONS = {
       remainingBudget: 'Remaining vs Cap',
       safeBuffer: 'Free Cash After Holds',
       adjustLabel: 'Adjust Weekly Cap',
+      saveBtn: 'Save Cap',
+      savingBtn: 'Saving...',
+      emptyTitle: 'Weekly budget not configured yet',
+      emptySub: 'Set a real weekly spend limit below and save it to activate automatic budget protection.',
+      inputPlaceholder: 'Enter weekly limit (INR)',
       lowCashTitle: 'Low-Cash Safety Warning',
       lowCashMsg:
         'Free cash after pending held invoices is below your 25% weekly safety buffer. Consider rejecting unverified bills or raising the cap.',
@@ -199,21 +199,27 @@ export const TRANSLATIONS = {
         reason: 'Plain-Language Reason',
         actions: 'Actions',
       },
-      empty: 'No invoices match your filter or search.',
+      empty: 'No payments recorded yet. Upload your first supplier invoice above to start your audit log.',
+      noMatches: 'No invoices match your current filter or search.',
       receiptBtn: 'Receipt',
       rulesBtn: 'Rules',
     },
     drawer: {
       suppliersTitle: 'Verified Suppliers Master List',
-      posTitle: 'Open Purchase Orders',
+      posTitle: 'Purchase Orders',
       addSupplier: 'Add Supplier',
-      addPo: 'Create PO',
+      addPo: 'Add Purchase Order',
       saveBtn: 'Save Record',
+      savingBtn: 'Saving...',
       cancelBtn: 'Cancel',
       verifiedBadge: 'Verified Bank',
       openBadge: 'Open PO',
       matchedBadge: 'Matched',
       itemsLabel: 'line items',
+      emptySuppliersTitle: 'No suppliers added yet',
+      emptySuppliersSub: 'Add your first verified supplier with bank account and IFSC details to enable payee checks.',
+      emptyPosTitle: 'No purchase orders yet',
+      emptyPosSub: 'Create a purchase order to match uploaded supplier bills against agreed quantities and prices.',
     },
     modal: {
       receiptTitle: 'Razorpay Test Payout Receipt',
@@ -227,6 +233,10 @@ export const TRANSLATIONS = {
       HELD: 'Held',
       BLOCKED: 'Blocked',
     },
+    banner: {
+      retry: 'Retry',
+      dismiss: 'Dismiss',
+    },
     footer: {
       note: 'Simulated payouts run strictly in Razorpay Test Mode. No real bank funds are debited.',
       sub: 'Rules decide. AI only reads. Built for Indian MSME shop owners.',
@@ -236,8 +246,9 @@ export const TRANSLATIONS = {
     brand: {
       name: 'UdyamOS',
       mode: 'टेस्ट मोड',
-      apiDemo: 'डेमो सैंडबॉक्स',
-      apiLive: 'API जुड़ा है',
+      apiOnline: 'API जुड़ा है',
+      apiOffline: 'API ऑफ़लाइन',
+      apiLoading: 'जोड़ रहे हैं...',
     },
     nav: {
       scan: 'बिल स्कैन करें',
@@ -248,6 +259,7 @@ export const TRANSLATIONS = {
       suppliers: 'सप्लायर',
       pos: 'परचेज़ ऑर्डर',
       remainingSuffix: 'शेष',
+      setBudget: 'साप्ताहिक बजट सेट करें',
       menu: 'मेनू',
     },
     hero: {
@@ -255,31 +267,22 @@ export const TRANSLATIONS = {
       headline: 'सप्लायर बिल अपलोड करें। सिर्फ़ सुरक्षित भुगतान ही करें।',
       subtext:
         'AI फ़ोटो, PDF या WhatsApp मैसेज से बिल पढ़ता है — फिर पक्के सुरक्षा नियम PO, बैंक खाते, डुप्लीकेट बिल और साप्ताहिक बजट जाँचकर ही पैसा भेजते हैं।',
-      demoLabel: '5-केस डेमो आज़माएँ',
-      demoSub: 'किसी भी बटन पर क्लिक करके 6-स्टेप सुरक्षा जाँच लाइव देखें।',
+      howTitle: 'बिल अपलोड करने पर क्या होता है',
+      points: [
+        {
+          title: 'AI भरोसा स्कोर के साथ बिल की जानकारी पढ़ता है',
+          desc: 'फ़ोटो, PDF या टेक्स्ट से सप्लायर, बिल नंबर, राशि, PO संदर्भ, बैंक खाता और IFSC निकालता है।',
+        },
+        {
+          title: 'पक्के नियम PO, बैंक, डुप्लीकेट और बजट जाँचते हैं',
+          desc: 'सख़्त जाँच हर लाइन आइटम, दर्ज बैंक खाते, पुराने भुगतान और साप्ताहिक सीमा से मिलान करती है।',
+        },
+        {
+          title: 'सुरक्षित बिल टेस्ट मोड में भुगतान होते हैं; जोखिम वाले रुक जाते हैं',
+          desc: 'सही मिलान तुरंत पास होता है; अंतर, बदले बैंक खाते या बजट पार होने पर मालिक की मंज़ूरी ली जाती है।',
+        },
+      ],
       trustNote: 'बैंक खाता बदलने या रकम अलग होने पर कभी अपने-आप भुगतान नहीं होगा।',
-      scenarios: {
-        matching: {
-          title: 'सही मिलान वाला बिल',
-          outcome: 'ऑटो-पेड (टेस्ट)',
-        },
-        duplicate: {
-          title: 'डुप्लीकेट बिल',
-          outcome: 'रोका गया',
-        },
-        wrong_amount: {
-          title: 'गलत रकम',
-          outcome: 'होल्ड पर रखा गया',
-        },
-        changed_bank: {
-          title: 'बदला हुआ बैंक खाता',
-          outcome: 'धोखाधड़ी अलर्ट',
-        },
-        over_budget: {
-          title: 'बजट से बाहर',
-          outcome: 'बजट गार्ड',
-        },
-      },
     },
     scanner: {
       tabUpload: 'बिल अपलोड करें',
@@ -289,13 +292,17 @@ export const TRANSLATIONS = {
       browseBtn: 'फ़ाइल चुनें',
       cameraBtn: 'कैमरा खोलें',
       pastePlaceholder:
-        'WhatsApp या SMS बिल टेक्स्ट यहाँ पेस्ट करें...\n\nउदाहरण:\nShree Ganesh Agro Traders\nINV-2099 | PO-2026-412\nAmount: ₹11,800\nBank A/C: 50200018494821 | IFSC: HDFC0001248',
+        'WhatsApp या SMS सप्लायर बिल यहाँ पेस्ट करें...\n\nप्रारूप:\n<सप्लायर का नाम>\n<बिल #> | <PO #>\nAmount: <कुल राशि>\nBank A/C: <खाता नंबर> | IFSC: <IFSC कोड>',
       pasteBtn: 'सुरक्षा जाँच चलाएँ',
+      uploadingLabel: 'बिल अपलोड कर बैकएंड जाँच चल रही है...',
       scanningLabel: 'AI OCR से बिल पढ़ा जा रहा है...',
       checkingLabel: 'सुरक्षा नियम जाँचे जा रहे हैं...',
       extractedTitle: 'पढ़ी गई जानकारी व भरोसा स्कोर',
       scanAnother: 'नया बिल स्कैन करें',
       pipelineTitle: '6-स्टेप लाइव सत्यापन प्रक्रिया',
+      awaitingTitle: 'फ़ाइल सर्वर पर अपलोड हो गई',
+      awaitingBody:
+        'आपका दस्तावेज़ सुरक्षित रूप से /uploads में सेव हो गया है। जैसे ही बैकएंड OCR और नियम परिणाम लौटाएगा, वे यहाँ दिखेंगे।',
       fields: {
         supplier: 'सप्लायर का नाम',
         invoiceNumber: 'बिल नंबर',
@@ -322,20 +329,18 @@ export const TRANSLATIONS = {
         approveNow: 'मंज़ूर कर भुगतान करें',
         rejectNow: 'अस्वीकार करें व ब्लॉक करें',
         inspectRules: 'नियम विवरण देखें',
-        jumpQueue: 'मंज़ूरी कतार में देखें',
       },
-      demoDisclaimer: 'नमूना बिल प्रीव्यू तैयार है। असली फ़ाइल अपलोड पर लाइव जाँच चलेगी।',
-      sampleBillBadge: 'नमूना GST बिल',
       uploadedBillBadge: 'अपलोड दस्तावेज़',
       textBillBadge: 'WHATSAPP / SMS टेक्स्ट',
+      processedBillBadge: 'प्रोसेस्ड बिल',
     },
     approvals: {
       sectionTag: '01',
       title: 'मालिक की मंज़ूरी बाकी (होल्ड कतार)',
       subtitle:
         'संदिग्ध या अलग रकम वाले बिल यहाँ सुरक्षित रुके रहते हैं जब तक आप फ़ैसला न लें। जोखिम पर कभी ऑटो-पे नहीं होता।',
-      emptyTitle: 'सब साफ़ है — कोई बिल बाकी नहीं',
-      emptySub: 'सभी फ्लैग किए गए बिल देख लिए गए हैं। नया बिल अपलोड करें या डेमो केस चलाएँ।',
+      emptyTitle: 'कोई बिल मंज़ूरी के लिए लंबित नहीं है',
+      emptySub: 'आपके अपलोड किए गए फ्लैग बिल यहाँ दिखाई देंगे।',
       registeredLabel: 'दर्ज बैंक/रिकॉर्ड',
       invoiceLabel: 'बिल पर लिखा है',
       mismatchTag: 'अंतर मिला',
@@ -362,6 +367,11 @@ export const TRANSLATIONS = {
       remainingBudget: 'सीमा से शेष',
       safeBuffer: 'होल्ड के बाद उपलब्ध कैश',
       adjustLabel: 'साप्ताहिक सीमा बदलें',
+      saveBtn: 'सीमा सेव करें',
+      savingBtn: 'सेव हो रहा है...',
+      emptyTitle: 'साप्ताहिक बजट अभी सेट नहीं है',
+      emptySub: 'ऑटो बजट सुरक्षा चालू करने के लिए नीचे वास्तविक साप्ताहिक सीमा डालकर सेव करें।',
+      inputPlaceholder: 'साप्ताहिक सीमा दर्ज करें (INR)',
       lowCashTitle: 'कम कैश सुरक्षा चेतावनी',
       lowCashMsg:
         'होल्ड बिल घटाने के बाद उपलब्ध कैश 25% सुरक्षा स्तर से कम है। संदिग्ध बिल रद्द करें या सीमा बढ़ाएँ।',
@@ -425,21 +435,27 @@ export const TRANSLATIONS = {
         reason: 'आसान भाषा कारण',
         actions: 'कार्रवाई',
       },
-      empty: 'कोई बिल इस फ़िल्टर से मेल नहीं खाता।',
+      empty: 'अभी कोई भुगतान दर्ज नहीं है। ऑडिट लॉग शुरू करने के लिए ऊपर पहला सप्लायर बिल अपलोड करें।',
+      noMatches: 'कोई बिल इस फ़िल्टर से मेल नहीं खाता।',
       receiptBtn: 'रसीद',
       rulesBtn: 'नियम',
     },
     drawer: {
       suppliersTitle: 'सत्यापित सप्लायर सूची',
-      posTitle: 'खुले परचेज़ ऑर्डर (PO)',
+      posTitle: 'परचेज़ ऑर्डर (PO)',
       addSupplier: 'सप्लायर जोड़ें',
-      addPo: 'नया PO बनाएँ',
+      addPo: 'नया PO जोड़ें',
       saveBtn: 'सेव करें',
+      savingBtn: 'सेव हो रहा है...',
       cancelBtn: 'रद्द करें',
       verifiedBadge: 'सत्यापित बैंक',
       openBadge: 'खुला PO',
       matchedBadge: 'मिलान हुआ',
       itemsLabel: 'आइटम',
+      emptySuppliersTitle: 'अभी कोई सप्लायर नहीं जोड़ा गया',
+      emptySuppliersSub: 'बैंक जाँच चालू करने के लिए बैंक खाता व IFSC के साथ पहला सप्लायर जोड़ें।',
+      emptyPosTitle: 'अभी कोई परचेज़ ऑर्डर नहीं है',
+      emptyPosSub: 'बिल मिलान के लिए पहला परचेज़ ऑर्डर बनाएँ।',
     },
     modal: {
       receiptTitle: 'Razorpay टेस्ट भुगतान रसीद',
@@ -453,6 +469,10 @@ export const TRANSLATIONS = {
       HELD: 'होल्ड',
       BLOCKED: 'ब्लॉक्ड',
     },
+    banner: {
+      retry: 'फिर कोशिश करें',
+      dismiss: 'बंद करें',
+    },
     footer: {
       note: 'सभी भुगतान केवल Razorpay टेस्ट मोड में सिमुलेट होते हैं। किसी असली बैंक खाते से पैसा नहीं कटता।',
       sub: 'फ़ैसला नियम लेते हैं। AI सिर्फ़ पढ़ता है। भारतीय MSME दुकानदारों के लिए निर्मित।',
@@ -462,8 +482,9 @@ export const TRANSLATIONS = {
     brand: {
       name: 'UdyamOS',
       mode: 'टेस्ट मोड',
-      apiDemo: 'डेमो सँडबॉक्स',
-      apiLive: 'API जोडलेले',
+      apiOnline: 'API जोडलेले',
+      apiOffline: 'API ऑफलाइन',
+      apiLoading: 'जोडत आहे...',
     },
     nav: {
       scan: 'बिल स्कॅन करा',
@@ -474,6 +495,7 @@ export const TRANSLATIONS = {
       suppliers: 'पुरवठादार',
       pos: 'परचेस ऑर्डर',
       remainingSuffix: 'शिल्लक',
+      setBudget: 'साप्ताहिक बजेट सेट करा',
       menu: 'मेनू',
     },
     hero: {
@@ -481,31 +503,22 @@ export const TRANSLATIONS = {
       headline: 'सप्लायरचे बिल अपलोड करा. फक्त सुरक्षित पेमेंटच करा.',
       subtext:
         'AI फोटो, PDF किंवा WhatsApp मेसेजमधील बिल वाचतो — मग पक्के सुरक्षा नियम PO, बँक खाते, डुप्लिकेट बिल आणि साप्ताहिक बजेट तपासूनच रक्कम पाठवतात.',
-      demoLabel: '5-केस डेमो वापरून पहा',
-      demoSub: 'कोणत्याही बटनावर क्लिक करून 6-स्टेप सुरक्षा तपासणी लाईव्ह पहा.',
+      howTitle: 'बिल अपलोड केल्यावर काय होते',
+      points: [
+        {
+          title: 'AI अचूकता स्कोरसह बिलातील माहिती वाचतो',
+          desc: 'फोटो, PDF किंवा मजकुरातून पुरवठादार, बिल क्र., रक्कम, PO संदर्भ, बँक खाते आणि IFSC काढतो.',
+        },
+        {
+          title: 'पक्के नियम PO, बँक, डुप्लिकेट व बजेट तपासतात',
+          desc: 'कठोर तपासणी वस्तू, नोंदणीकृत बँक खाते, आधीचे पेमेंट आणि साप्ताहिक मर्यादेची खात्री करते.',
+        },
+        {
+          title: 'सुरक्षित बिले टेस्ट मोडमध्ये होतात; संशयित बिले थांबवली जातात',
+          desc: 'योग्य बिले पूर्ण होतात; तफावत, बँक बदल किंवा बजेट ओलांडल्यास मालकाची मंजुरी लागते.',
+        },
+      ],
       trustNote: 'बँक खाते बदलल्यास किंवा रक्कम वेगळी असल्यास कधीही आपोआप पैसे जाणार नाहीत.',
-      scenarios: {
-        matching: {
-          title: 'योग्य जुळणारे बिल',
-          outcome: 'ऑटो-पेड (टेस्ट)',
-        },
-        duplicate: {
-          title: 'डुप्लिकेट बिल',
-          outcome: 'थांबवले',
-        },
-        wrong_amount: {
-          title: 'चुकीची रक्कम',
-          outcome: 'होल्डवर ठेवले',
-        },
-        changed_bank: {
-          title: 'बदललेले बँक खाते',
-          outcome: 'फसवणूक अलर्ट',
-        },
-        over_budget: {
-          title: 'बजेटच्या बाहेर',
-          outcome: 'बजेट गार्ड',
-        },
-      },
     },
     scanner: {
       tabUpload: 'बिल अपलोड करा',
@@ -515,13 +528,17 @@ export const TRANSLATIONS = {
       browseBtn: 'फाइल निवडा',
       cameraBtn: 'कॅमेरा उघडा',
       pastePlaceholder:
-        'WhatsApp किंवा SMS बिल मजकूर येथे पेस्ट करा...\n\nउदाहरण:\nShree Ganesh Agro Traders\nINV-2099 | PO-2026-412\nAmount: ₹11,800\nBank A/C: 50200018494821 | IFSC: HDFC0001248',
+        'WhatsApp किंवा SMS सप्लायर बिल येथे पेस्ट करा...\n\nस्वरूप:\n<पुरवठादाराचे नाव>\n<बिल #> | <PO #>\nAmount: <एकूण रक्कम>\nBank A/C: <खाते क्रमांक> | IFSC: <IFSC कोड>',
       pasteBtn: 'सुरक्षा तपासणी करा',
+      uploadingLabel: 'बिल अपलोड करून बॅकएंड तपासणी सुरू आहे...',
       scanningLabel: 'AI OCR ने बिल वाचले जात आहे...',
       checkingLabel: 'सुरक्षा नियम तपासले जात आहेत...',
       extractedTitle: 'वाचलेली माहिती व अचूकता स्कोर',
       scanAnother: 'दुसरे बिल स्कॅन करा',
       pipelineTitle: '6-स्टेप लाईव्ह पडताळणी प्रक्रिया',
+      awaitingTitle: 'फाइल सर्व्हरवर अपलोड झाली',
+      awaitingBody:
+        'तुमचे दस्तऐवज सुरक्षितपणे /uploads मध्ये जतन झाले आहे. बॅकएंडकडून OCR आणि नियम परिणाम मिळताच ते येथे दिसतील.',
       fields: {
         supplier: 'पुरवठादाराचे नाव',
         invoiceNumber: 'बिल क्रमांक',
@@ -548,20 +565,18 @@ export const TRANSLATIONS = {
         approveNow: 'मंजूर करून पैसे द्या',
         rejectNow: 'नाकारा आणि ब्लॉक करा',
         inspectRules: 'नियम तपशील पहा',
-        jumpQueue: 'मंजुरी रांगेत पहा',
       },
-      demoDisclaimer: 'नमुना बिल प्रीव्ह्यू तयार आहे. खरी फाइल अपलोड केल्यास लाईव्ह तपासणी होईल.',
-      sampleBillBadge: 'नमुना GST बिल',
       uploadedBillBadge: 'अपलोड दस्तऐवज',
       textBillBadge: 'WHATSAPP / SMS मजकूर',
+      processedBillBadge: 'प्रोसेस्ड बिल',
     },
     approvals: {
       sectionTag: '01',
       title: 'मालकाची मंजुरी प्रलंबित (होल्ड रांग)',
       subtitle:
         'संशयित किंवा वेगळ्या रकमेची बिले तुम्ही तपासल्याशिवाय पुढे जात नाहीत. धोक्यात कधीही आपोआप पैसे दिले जात नाहीत.',
-      emptyTitle: 'सर्व ठीक आहे — कोणतेही बिल प्रलंबित नाही',
-      emptySub: 'सर्व फ्लॅग केलेली बिले तपासली आहेत. नवीन बिल अपलोड करा किंवा डेमो केस चालवा.',
+      emptyTitle: 'मंजुरीसाठी कोणतेही बिल प्रलंबित नाही',
+      emptySub: 'तुमच्या अपलोडमधील फ्लॅग केलेली बिले येथे दिसतील.',
       registeredLabel: 'नोंदणीकृत माहिती',
       invoiceLabel: 'बिलावरील माहिती',
       mismatchTag: 'तफावत आढळली',
@@ -588,6 +603,11 @@ export const TRANSLATIONS = {
       remainingBudget: 'मर्यादेतून शिल्लक',
       safeBuffer: 'होल्डनंतर उपलब्ध कॅश',
       adjustLabel: 'साप्ताहिक मर्यादा बदला',
+      saveBtn: 'मर्यादा जतन करा',
+      savingBtn: 'जतन होत आहे...',
+      emptyTitle: 'साप्ताहिक बजेट अद्याप सेट केलेले नाही',
+      emptySub: 'स्वयंचलित बजेट सुरक्षा सुरू करण्यासाठी खाली वास्तविक साप्ताहिक मर्यादा जतन करा.',
+      inputPlaceholder: 'साप्ताहिक मर्यादा लिहा (INR)',
       lowCashTitle: 'कमी कॅश सुरक्षा इशारा',
       lowCashMsg:
         'प्रलंबित बिले वजा केल्यावर उपलब्ध कॅश 25% बफरपेक्षा कमी आहे. संशयित बिले नाकारा किंवा मर्यादा वाढवा.',
@@ -651,21 +671,27 @@ export const TRANSLATIONS = {
         reason: 'सोप्या भाषेतील कारण',
         actions: 'कृती',
       },
-      empty: 'या फिल्टरशी जुळणारे कोणतेही बिल नाही.',
+      empty: 'अद्याप कोणतेही पेमेंट नोंदवलेले नाही. ऑडिट लॉग सुरू करण्यासाठी वर पहिले सप्लायर बिल अपलोड करा.',
+      noMatches: 'या फिल्टरशी जुळणारे कोणतेही बिल नाही.',
       receiptBtn: 'पावती',
       rulesBtn: 'नियम',
     },
     drawer: {
       suppliersTitle: 'पडताळलेले पुरवठादार यादी',
-      posTitle: 'खुले परचेस ऑर्डर (PO)',
+      posTitle: 'परचेस ऑर्डर (PO)',
       addSupplier: 'पुरवठादार जोडा',
-      addPo: 'नवीन PO तयार करा',
+      addPo: 'नवीन PO जोडा',
       saveBtn: 'जतन करा',
+      savingBtn: 'जतन होत आहे...',
       cancelBtn: 'रद्द करा',
       verifiedBadge: 'पडताळलेली बँक',
       openBadge: 'खुला PO',
       matchedBadge: 'जुळलेले',
       itemsLabel: 'वस्तू',
+      emptySuppliersTitle: 'अद्याप कोणतेही पुरवठादार जोडलेले नाहीत',
+      emptySuppliersSub: 'बँक तपासणी सुरू करण्यासाठी बँक खाते व IFSC सह पहिला पुरवठादार जोडा.',
+      emptyPosTitle: 'अद्याप कोणताही परचेस ऑर्डर नाही',
+      emptyPosSub: 'बिल जुळणीसाठी पहिला परचेस ऑर्डर तयार करा.',
     },
     modal: {
       receiptTitle: 'Razorpay टेस्ट पेमेंट पावती',
@@ -678,6 +704,10 @@ export const TRANSLATIONS = {
       PAID: 'पेमेंट झाले',
       HELD: 'होल्ड',
       BLOCKED: 'ब्लॉक्ड',
+    },
+    banner: {
+      retry: 'पुन्हा प्रयत्न करा',
+      dismiss: 'बंद करा',
     },
     footer: {
       note: 'सर्व पेमेंट फक्त Razorpay टेस्ट मोडमध्ये होतात. कोणत्याही खऱ्या बँक खात्यातून पैसे कट होत नाहीत.',

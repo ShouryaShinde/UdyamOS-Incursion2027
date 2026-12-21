@@ -13,59 +13,25 @@ import {
   ReceiptText,
   ListChecks,
   ArrowRight,
-  CopyX,
-  IndianRupee,
-  Landmark,
-  Wallet,
-  Sparkles,
   ScanLine,
+  Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import InvoiceDocumentCard from './InvoiceDocumentCard';
 import { formatINR, getLocalizedReason, maskAccount } from '../utils/format';
 
-const SCENARIO_META = {
-  matching: {
-    icon: CheckCircle2,
-    chipClass:
-      'border-[#A7F3D0] bg-[#ECFDF5]/65 text-[#065F46] hover:bg-[#ECFDF5]',
-    dotClass: 'bg-[#059669]',
-  },
-  duplicate: {
-    icon: CopyX,
-    chipClass:
-      'border-[#FECACA] bg-[#FEF2F2]/65 text-[#991B1B] hover:bg-[#FEF2F2]',
-    dotClass: 'bg-[#DC2626]',
-  },
-  wrong_amount: {
-    icon: IndianRupee,
-    chipClass:
-      'border-[#FDE68A] bg-[#FFFBEB]/75 text-[#92400E] hover:bg-[#FFFBEB]',
-    dotClass: 'bg-[#B45309]',
-  },
-  changed_bank: {
-    icon: Landmark,
-    chipClass:
-      'border-[#FECACA] bg-[#FEF2F2]/65 text-[#991B1B] hover:bg-[#FEF2F2]',
-    dotClass: 'bg-[#DC2626]',
-  },
-  over_budget: {
-    icon: Wallet,
-    chipClass:
-      'border-[#E5E7EB] bg-white text-[#1E293B] hover:border-[#FECACA] hover:bg-[#FEF2F2]/60',
-    dotClass: 'bg-[#DC2626]',
-  },
-};
+function formatBytes(bytes) {
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  if (num < 1024) return `${num} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export default function HeroScanner({
   t,
   lang,
-  scenarios,
-  activeResult,
-  activeScenarioId,
-  imagePreviewUrl,
-  isScanning,
-  revealedSteps,
-  onSelectScenario,
+  uploadState,
   onUploadFile,
   onSubmitText,
   onResetScanner,
@@ -78,6 +44,15 @@ export default function HeroScanner({
   const [pasteText, setPasteText] = useState('');
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+
+  const {
+    invoice: activeInvoice,
+    file: uploadedFile,
+    rawText,
+    previewUrl,
+    isUploading,
+    hasSubmission,
+  } = uploadState;
 
   const handleDrop = (e) => {
     e.preventDefault();
@@ -98,46 +73,49 @@ export default function HeroScanner({
     onSubmitText(pasteText.trim());
   };
 
-  const showPipeline = Boolean(activeResult);
-  const pipelineDone = showPipeline && !isScanning && revealedSteps >= 6;
-
-  const extractedRows = activeResult
+  const extractedRows = activeInvoice
     ? [
         {
           label: t.scanner.fields.supplier,
-          value: activeResult.supplierName,
-          score: activeResult.confidence?.supplierName ?? 96,
+          value: activeInvoice.supplierName || '—',
+          score: activeInvoice.confidence?.supplierName,
           mono: false,
         },
         {
           label: t.scanner.fields.invoiceNumber,
-          value: activeResult.invoiceNumber,
-          score: activeResult.confidence?.invoiceNumber ?? 98,
+          value: activeInvoice.invoiceNumber || '—',
+          score: activeInvoice.confidence?.invoiceNumber,
           mono: true,
         },
         {
           label: t.scanner.fields.amount,
-          value: formatINR(activeResult.amount),
-          score: activeResult.confidence?.amount ?? 97,
+          value:
+            activeInvoice.amount !== undefined && activeInvoice.amount !== null
+              ? formatINR(activeInvoice.amount)
+              : '—',
+          score: activeInvoice.confidence?.amount,
           mono: true,
         },
         {
           label: t.scanner.fields.bank,
-          value: `${maskAccount(activeResult.bankAccount)} · ${activeResult.ifsc}`,
-          score: activeResult.confidence?.bank ?? 94,
+          value:
+            activeInvoice.bankAccount || activeInvoice.ifsc
+              ? `${maskAccount(activeInvoice.bankAccount)} · ${activeInvoice.ifsc || '—'}`
+              : '—',
+          score: activeInvoice.confidence?.bank,
           mono: true,
         },
         {
           label: t.scanner.fields.poNumber,
-          value: activeResult.poNumber || '—',
-          score: activeResult.confidence?.poNumber ?? 95,
+          value: activeInvoice.poNumber || '—',
+          score: activeInvoice.confidence?.poNumber,
           mono: true,
         },
       ]
     : [];
 
   const verdictStyle =
-    activeResult?.decision === 'PAID'
+    activeInvoice?.decision === 'PAID'
       ? {
           wrap: 'border-[#A7F3D0] bg-[#ECFDF5]',
           iconWrap: 'bg-[#059669] text-white',
@@ -145,7 +123,7 @@ export default function HeroScanner({
           body: 'text-[#047857]',
           Icon: ShieldCheck,
         }
-      : activeResult?.decision === 'HELD'
+      : activeInvoice?.decision === 'HELD'
       ? {
           wrap: 'border-[#FDE68A] bg-[#FFFBEB]',
           iconWrap: 'bg-[#B45309] text-white',
@@ -189,44 +167,30 @@ export default function HeroScanner({
                 {t.hero.subtext}
               </p>
 
-              <div className="mt-7">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0F172A]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#059669]" strokeWidth={1.75} />
-                    {t.hero.demoLabel}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-[#64748B]">{t.hero.demoSub}</p>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {scenarios.map((scenario) => {
-                    const meta = SCENARIO_META[scenario.id] || SCENARIO_META.matching;
-                    const Icon = meta.icon;
-                    const isActive = activeScenarioId === scenario.id;
-                    const copy = t.hero.scenarios[scenario.id];
-                    return (
-                      <button
-                        key={scenario.id}
-                        type="button"
-                        onClick={() => onSelectScenario(scenario)}
-                        className={`group inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm ${
-                          isActive
-                            ? 'ring-2 ring-[#111827] ring-offset-1 ring-offset-[#FAF9F6]'
-                            : ''
-                        } ${meta.chipClass}`}
-                      >
-                        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} />
-                        <span className="whitespace-nowrap">{copy?.title}</span>
-                        <span className="hidden rounded-full bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#475569] sm:inline">
-                          {copy?.outcome}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="mt-7 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-5">
+                <p className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  {t.hero.howTitle}
+                </p>
+                <ol className="mt-3.5 space-y-3.5">
+                  {t.hero.points.map((point, idx) => (
+                    <li key={point.title} className="flex items-start gap-3">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#FAF9F6] font-mono text-[11px] font-bold text-[#0F172A]">
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold leading-snug text-[#0F172A]">
+                          {point.title}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#64748B]">
+                          {point.desc}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
               </div>
 
-              <div className="mt-6 flex items-center gap-2 text-xs text-[#64748B]">
+              <div className="mt-5 flex items-center gap-2 text-xs text-[#64748B]">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#059669]" strokeWidth={1.75} />
                 <span>{t.hero.trustNote}</span>
               </div>
@@ -246,7 +210,7 @@ export default function HeroScanner({
                     type="button"
                     onClick={() => setInputTab('upload')}
                     className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      inputTab === 'upload' && !activeResult
+                      inputTab === 'upload' && !hasSubmission
                         ? 'bg-[#111827] text-white'
                         : inputTab === 'upload'
                         ? 'bg-[#F3F4F6] text-[#0F172A]'
@@ -258,11 +222,11 @@ export default function HeroScanner({
                   <button
                     type="button"
                     onClick={() => {
-                      if (activeResult) onResetScanner();
+                      if (hasSubmission && !isUploading) onResetScanner();
                       setInputTab('paste');
                     }}
                     className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      inputTab === 'paste' && !activeResult
+                      inputTab === 'paste' && !hasSubmission
                         ? 'bg-[#111827] text-white'
                         : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
@@ -271,7 +235,7 @@ export default function HeroScanner({
                   </button>
                 </div>
 
-                {activeResult ? (
+                {hasSubmission && !isUploading ? (
                   <button
                     type="button"
                     onClick={onResetScanner}
@@ -283,14 +247,14 @@ export default function HeroScanner({
                 ) : (
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium text-[#64748B]">
                     <ScanLine className="h-3.5 w-3.5 text-[#059669]" strokeWidth={1.75} />
-                    OCR + Rules v1.0
+                    {isUploading ? t.scanner.checkingLabel : 'Live Backend'}
                   </span>
                 )}
               </div>
 
               <div className="p-4 sm:p-5">
                 <AnimatePresence mode="wait">
-                  {!activeResult ? (
+                  {!hasSubmission ? (
                     inputTab === 'upload' ? (
                       <motion.div
                         key="dropzone"
@@ -311,7 +275,7 @@ export default function HeroScanner({
                           setDragActive(false);
                         }}
                         onDrop={handleDrop}
-                        className={`flex min-h-[300px] flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all ${
+                        className={`flex min-h-[320px] flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all ${
                           dragActive
                             ? 'border-[#059669] bg-[#ECFDF5]/60'
                             : 'border-[#CBD5E1] bg-[#FAF9F6]/70 hover:border-[#94A3B8] hover:bg-[#FAF9F6]'
@@ -383,22 +347,11 @@ export default function HeroScanner({
                         <textarea
                           value={pasteText}
                           onChange={(e) => setPasteText(e.target.value)}
-                          rows={9}
+                          rows={10}
                           placeholder={t.scanner.pastePlaceholder}
                           className="w-full resize-none rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3.5 font-mono text-xs leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#111827] focus:bg-white focus:outline-none"
                         />
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPasteText(
-                                'Shree Ganesh Agro Traders\nINV-2099 | PO-2026-412\nAmount: ₹11,800\nBank A/C: 50200018494821\nIFSC: HDFC0001248'
-                              )
-                            }
-                            className="cursor-pointer text-xs font-medium text-[#475569] underline decoration-[#CBD5E1] underline-offset-4 hover:text-[#0F172A]"
-                          >
-                            Insert sample WhatsApp text
-                          </button>
+                        <div className="flex justify-end">
                           <button
                             type="button"
                             onClick={handlePasteRun}
@@ -413,7 +366,7 @@ export default function HeroScanner({
                     )
                   ) : (
                     <motion.div
-                      key={activeResult.id}
+                      key={activeInvoice?.id || uploadedFile?.filename || 'active-upload'}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
@@ -423,218 +376,261 @@ export default function HeroScanner({
                       <div className="grid gap-4 sm:grid-cols-12">
                         <div className="sm:col-span-5">
                           <InvoiceDocumentCard
-                            invoice={activeResult}
-                            imagePreviewUrl={imagePreviewUrl}
-                            isScanning={isScanning}
+                            invoice={activeInvoice}
+                            uploadedFile={uploadedFile}
+                            rawText={rawText}
+                            imagePreviewUrl={previewUrl}
+                            isScanning={isUploading}
                             t={t}
                           />
                         </div>
 
                         <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#FAF9F6]/70 p-3.5 sm:col-span-7">
-                          <div>
-                            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB]">
-                              <span className="text-xs font-bold text-[#0F172A]">
-                                {t.scanner.extractedTitle}
-                              </span>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669] border border-[#A7F3D0]">
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full bg-[#059669] ${
-                                    isScanning ? 'animate-pulse-subtle' : ''
-                                  }`}
-                                />
-                                {isScanning ? 'OCR...' : 'AI READ'}
-                              </span>
+                          {isUploading ? (
+                            <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-3 text-center">
+                              <Loader2 className="h-7 w-7 animate-spin text-[#059669]" strokeWidth={1.85} />
+                              <div>
+                                <p className="text-xs font-bold text-[#0F172A]">
+                                  {t.scanner.uploadingLabel}
+                                </p>
+                                <p className="mt-1 text-[11px] text-[#64748B]">
+                                  {t.scanner.scanningLabel}
+                                </p>
+                              </div>
                             </div>
+                          ) : activeInvoice ? (
+                            <div>
+                              <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
+                                <span className="text-xs font-bold text-[#0F172A]">
+                                  {t.scanner.extractedTitle}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669]">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+                                  LIVE
+                                </span>
+                              </div>
 
-                            <div className="mt-2.5 space-y-2.5">
-                              {extractedRows.map((row, idx) => (
-                                <motion.div
-                                  key={row.label}
-                                  initial={{ opacity: 0, x: 8 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  transition={{ delay: 0.08 * idx, duration: 0.25 }}
-                                  className="space-y-1"
+                              <div className="mt-2.5 space-y-2.5">
+                                {extractedRows.map((row) => {
+                                  const hasScore =
+                                    typeof row.score === 'number' && Number.isFinite(row.score);
+                                  return (
+                                    <div key={row.label} className="space-y-1">
+                                      <div className="flex items-baseline justify-between gap-2">
+                                        <span className="text-[10.5px] font-medium text-[#64748B]">
+                                          {row.label}
+                                        </span>
+                                        {hasScore && (
+                                          <span
+                                            className={`rounded px-1.5 font-mono text-[10px] font-semibold tabular-nums ${
+                                              row.score >= 90
+                                                ? 'bg-[#ECFDF5] text-[#059669]'
+                                                : 'bg-[#FFFBEB] text-[#B45309]'
+                                            }`}
+                                          >
+                                            {row.score}%
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span
+                                        className={`block truncate text-xs font-semibold text-[#0F172A] ${
+                                          row.mono ? 'font-mono tabular-nums' : ''
+                                        }`}
+                                      >
+                                        {row.value}
+                                      </span>
+                                      {hasScore && (
+                                        <div className="h-1 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+                                          <div
+                                            className={`h-full rounded-full ${
+                                              row.score >= 90 ? 'bg-[#059669]' : 'bg-[#B45309]'
+                                            }`}
+                                            style={{ width: `${Math.min(100, Math.max(0, row.score))}%` }}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex h-full min-h-[220px] flex-col justify-between">
+                              <div>
+                                <div className="flex items-center gap-2 border-b border-[#E5E7EB] pb-2.5">
+                                  <CheckCircle2 className="h-4 w-4 text-[#059669]" strokeWidth={2} />
+                                  <span className="text-xs font-bold text-[#0F172A]">
+                                    {t.scanner.awaitingTitle}
+                                  </span>
+                                </div>
+                                <p className="mt-3 text-xs leading-relaxed text-[#475569]">
+                                  {t.scanner.awaitingBody}
+                                </p>
+                                {uploadedFile && (
+                                  <dl className="mt-3 divide-y divide-[#E5E7EB] rounded-lg border border-[#E5E7EB] bg-white text-[11px]">
+                                    <div className="flex justify-between gap-2 px-3 py-2">
+                                      <dt className="text-[#64748B]">File</dt>
+                                      <dd className="max-w-[180px] truncate font-mono font-semibold text-[#0F172A]">
+                                        {uploadedFile.originalName}
+                                      </dd>
+                                    </div>
+                                    <div className="flex justify-between gap-2 px-3 py-2">
+                                      <dt className="text-[#64748B]">Type</dt>
+                                      <dd className="font-mono text-[#0F172A]">
+                                        {uploadedFile.mimeType}
+                                      </dd>
+                                    </div>
+                                    <div className="flex justify-between gap-2 px-3 py-2">
+                                      <dt className="text-[#64748B]">Size</dt>
+                                      <dd className="font-mono text-[#0F172A] tabular-nums">
+                                        {formatBytes(uploadedFile.size)}
+                                      </dd>
+                                    </div>
+                                  </dl>
+                                )}
+                              </div>
+                              {uploadedFile?.url && (
+                                <a
+                                  href={uploadedFile.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-3 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[#059669] hover:underline"
                                 >
-                                  <div className="flex items-baseline justify-between gap-2">
-                                    <span className="text-[10.5px] font-medium text-[#64748B]">
-                                      {row.label}
+                                  View stored file
+                                  <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {activeInvoice && Array.isArray(activeInvoice.pipelineSteps) && activeInvoice.pipelineSteps.length > 0 && (
+                        <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                          <div className="mb-2 flex items-center justify-between">
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                              {t.scanner.pipelineTitle}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-6">
+                            {t.scanner.steps.map((stepMeta, idx) => {
+                              const detail = activeInvoice.pipelineSteps[idx];
+                              const status = detail?.status || 'pending';
+
+                              const style =
+                                status === 'pass'
+                                  ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
+                                  : status === 'warn'
+                                  ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                                  : status === 'fail'
+                                  ? 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                                  : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]';
+
+                              return (
+                                <div
+                                  key={stepMeta.key}
+                                  className={`rounded-lg border px-2 py-2 ${style}`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="truncate text-[10px] font-bold">
+                                      {stepMeta.label}
                                     </span>
-                                    <span
-                                      className={`rounded px-1.5 py-0.2 font-mono text-[10px] font-semibold tabular-nums ${
-                                        row.score >= 95
-                                          ? 'bg-[#ECFDF5] text-[#059669]'
-                                          : 'bg-[#FFFBEB] text-[#B45309]'
-                                      }`}
-                                    >
-                                      {row.score}%
-                                    </span>
+                                    {status === 'pass' && (
+                                      <CheckCircle2 className="h-3 w-3 shrink-0" strokeWidth={2} />
+                                    )}
+                                    {status === 'warn' && (
+                                      <AlertTriangle className="h-3 w-3 shrink-0" strokeWidth={2} />
+                                    )}
+                                    {status === 'fail' && (
+                                      <XCircle className="h-3 w-3 shrink-0" strokeWidth={2} />
+                                    )}
                                   </div>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span
-                                      className={`truncate text-xs font-semibold text-[#0F172A] ${
-                                        row.mono ? 'font-mono tabular-nums' : ''
-                                      }`}
-                                    >
-                                      {row.value}
-                                    </span>
-                                  </div>
-                                  <div className="h-1 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
-                                    <motion.div
-                                      initial={{ width: 0 }}
-                                      animate={{ width: `${row.score}%` }}
-                                      transition={{ duration: 0.45, delay: 0.08 * idx }}
-                                      className={`h-full rounded-full ${
-                                        row.score >= 95 ? 'bg-[#059669]' : 'bg-[#B45309]'
-                                      }`}
-                                    />
-                                  </div>
-                                </motion.div>
-                              ))}
+                                  {detail?.note && (
+                                    <p className="mt-1 truncate font-mono text-[9.5px] opacity-85">
+                                      {detail.note}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {activeInvoice?.decision && t.scanner.verdicts[activeInvoice.decision] && (
+                        <div className={`rounded-xl border p-4 ${verdictStyle.wrap}`}>
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${verdictStyle.iconWrap}`}
+                            >
+                              <verdictStyle.Icon className="h-5 w-5" strokeWidth={1.9} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`font-mono text-xs font-bold tracking-wider ${verdictStyle.title}`}
+                                >
+                                  {t.scanner.verdicts[activeInvoice.decision]}
+                                </span>
+                                {activeInvoice.amount !== undefined && (
+                                  <span className="font-mono text-[11px] font-semibold text-[#0F172A] tabular-nums">
+                                    {formatINR(activeInvoice.amount)}
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`mt-1 text-xs leading-relaxed ${verdictStyle.body}`}>
+                                {getLocalizedReason(activeInvoice, lang)}
+                              </p>
                             </div>
                           </div>
 
-                          <p className="mt-3 text-[10px] text-[#64748B]">
-                            {isScanning ? t.scanner.scanningLabel : t.scanner.demoDisclaimer}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
-                        <div className="mb-2 flex items-center justify-between">
-                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                            {t.scanner.pipelineTitle}
-                          </span>
-                          <span className="font-mono text-[10px] text-[#64748B]">
-                            {isScanning ? t.scanner.checkingLabel : '6 / 6'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-6">
-                          {t.scanner.steps.map((stepMeta, idx) => {
-                            const detail = activeResult.pipelineSteps?.[idx];
-                            const revealed = idx < revealedSteps;
-                            const status = detail?.status || 'pass';
-
-                            const style = !revealed
-                              ? 'border-[#E5E7EB] bg-[#F8FAFC] text-[#94A3B8]'
-                              : status === 'pass'
-                              ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
-                              : status === 'warn'
-                              ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
-                              : 'border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]';
-
-                            return (
-                              <motion.div
-                                key={stepMeta.key}
-                                initial={{ opacity: 0.45, scale: 0.98 }}
-                                animate={{
-                                  opacity: revealed ? 1 : 0.45,
-                                  scale: revealed ? 1 : 0.98,
-                                }}
-                                transition={{ duration: 0.22 }}
-                                className={`rounded-lg border px-2 py-2 ${style}`}
-                              >
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="truncate text-[10px] font-bold">
-                                    {stepMeta.label}
-                                  </span>
-                                  {revealed && status === 'pass' && (
-                                    <CheckCircle2 className="h-3 w-3 shrink-0" strokeWidth={2} />
-                                  )}
-                                  {revealed && status === 'warn' && (
-                                    <AlertTriangle className="h-3 w-3 shrink-0" strokeWidth={2} />
-                                  )}
-                                  {revealed && status === 'fail' && (
-                                    <XCircle className="h-3 w-3 shrink-0" strokeWidth={2} />
-                                  )}
-                                </div>
-                                <p className="mt-1 truncate font-mono text-[9.5px] opacity-85">
-                                  {revealed ? detail?.note : '...'}
-                                </p>
-                              </motion.div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <AnimatePresence>
-                        {pipelineDone && (
-                          <motion.div
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.28 }}
-                            className={`rounded-xl border p-4 ${verdictStyle.wrap}`}
-                          >
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                              <div className="flex items-start gap-3">
-                                <div
-                                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${verdictStyle.iconWrap}`}
-                                >
-                                  <verdictStyle.Icon className="h-5 w-5" strokeWidth={1.9} />
-                                </div>
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span
-                                      className={`font-mono text-xs font-bold tracking-wider ${verdictStyle.title}`}
-                                    >
-                                      {t.scanner.verdicts[activeResult.decision]}
-                                    </span>
-                                    <span className="font-mono text-[11px] font-semibold text-[#0F172A] tabular-nums">
-                                      {formatINR(activeResult.amount)}
-                                    </span>
-                                  </div>
-                                  <p className={`mt-1 text-xs leading-relaxed ${verdictStyle.body}`}>
-                                    {getLocalizedReason(activeResult, lang)}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                              {activeResult.decision === 'PAID' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReceipt(activeResult)}
-                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
-                                >
-                                  <ReceiptText className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                  {t.scanner.actions.viewReceipt}
-                                </button>
-                              )}
-
-                              {activeResult.decision === 'HELD' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => onDecisionAction(activeResult.id, 'PAID')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1F2937]"
-                                  >
-                                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                    {t.scanner.actions.approveNow}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onDecisionAction(activeResult.id, 'BLOCKED')}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#FECACA] bg-white px-3 py-2 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                    {t.scanner.actions.rejectNow}
-                                  </button>
-                                </>
-                              )}
-
+                          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                            {activeInvoice.decision === 'PAID' && (
                               <button
                                 type="button"
-                                onClick={() => onOpenRules(activeResult)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-black/10 bg-white/90 px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white"
+                                onClick={() => onOpenReceipt(activeInvoice)}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
                               >
-                                <ListChecks className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                {t.scanner.actions.inspectRules}
+                                <ReceiptText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                {t.scanner.actions.viewReceipt}
                               </button>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                            )}
+
+                            {activeInvoice.decision === 'HELD' && activeInvoice.id && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onDecisionAction(activeInvoice.id, 'PAID')}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#111827] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1F2937]"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  {t.scanner.actions.approveNow}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDecisionAction(activeInvoice.id, 'BLOCKED')}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#FECACA] bg-white px-3 py-2 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-[#FEF2F2]"
+                                >
+                                  <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  {t.scanner.actions.rejectNow}
+                                </button>
+                              </>
+                            )}
+
+                            {Array.isArray(activeInvoice.ruleChecks) &&
+                              activeInvoice.ruleChecks.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenRules(activeInvoice)}
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-black/10 bg-white/90 px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-white"
+                                >
+                                  <ListChecks className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  {t.scanner.actions.inspectRules}
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
