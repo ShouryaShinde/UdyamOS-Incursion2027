@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema(
     }, 
     {
         // Stores timestamp, createdAt, updatedAt
-        timestamp: true     
+        timestamps: true     
     }
 );
 
