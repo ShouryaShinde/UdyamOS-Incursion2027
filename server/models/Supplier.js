@@ -17,8 +17,9 @@ const supplierSchema = new mongoose.Schema (
 
         phone: {
             type: String,
-            maxLength: 10,
-            minLength: 10,
+            maxlength: 10,
+            minlength: 10,
+            match: /^[0-9]{10}$/
         },
 
         bankDetails: {
@@ -84,6 +85,11 @@ const supplierSchema = new mongoose.Schema (
     {
         timestamps: true
     }
+);
+
+supplierSchema.index(
+    { userId: 1, email: 1 },
+    { unique: true }
 );
 
 const Supplier = mongoose.model("Supplier", supplierSchema) ;
