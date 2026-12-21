@@ -1,3 +1,5 @@
+ocr-engine/venv/
+ocr-engine/__pycache__/
 # Logs
 logs
 *.log
