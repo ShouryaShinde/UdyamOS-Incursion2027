@@ -87,7 +87,9 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+      if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(imagePreviewUrl);
+      }
     };
   }, [imagePreviewUrl]);
 
@@ -131,10 +133,10 @@ export default function App() {
   };
 
   const handleSelectScenario = async (scenario) => {
-    if (imagePreviewUrl) {
+    if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(imagePreviewUrl);
-      setImagePreviewUrl(null);
     }
+    setImagePreviewUrl(null);
     setActiveScenarioId(scenario.id);
 
     let payloadScenario = { ...scenario };
@@ -159,25 +161,38 @@ export default function App() {
 
   const handleUploadFile = async (file) => {
     setActiveScenarioId(null);
-    if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
-    const preview = URL.createObjectURL(file);
-    setImagePreviewUrl(preview);
+    if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+    const localPreview = URL.createObjectURL(file);
 
-    const res = await uploadInvoice({
-      file,
-      context: { suppliers, purchaseOrders, invoices, budget },
-    });
+    try {
+      const res = await uploadInvoice({
+        file,
+        context: { suppliers, purchaseOrders, invoices, budget },
+      });
 
-    setApiMode(res.mode);
-    runVerificationAnimation(res.data);
+      if (res.uploadedFile?.url) {
+        URL.revokeObjectURL(localPreview);
+        setImagePreviewUrl(res.uploadedFile.url);
+      } else {
+        setImagePreviewUrl(localPreview);
+      }
+
+      setApiMode(res.mode);
+      runVerificationAnimation(res.data);
+    } catch (err) {
+      URL.revokeObjectURL(localPreview);
+      showToast(err.message || 'Upload rejected by server', 'block');
+    }
   };
 
   const handleSubmitText = async (rawText) => {
     setActiveScenarioId(null);
-    if (imagePreviewUrl) {
+    if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(imagePreviewUrl);
-      setImagePreviewUrl(null);
     }
+    setImagePreviewUrl(null);
 
     const res = await uploadInvoice({
       text: rawText,
@@ -190,10 +205,10 @@ export default function App() {
 
   const handleResetScanner = () => {
     clearScanTimers();
-    if (imagePreviewUrl) {
+    if (imagePreviewUrl && imagePreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(imagePreviewUrl);
-      setImagePreviewUrl(null);
     }
+    setImagePreviewUrl(null);
     setActiveResult(null);
     setActiveScenarioId(null);
     setIsScanning(false);

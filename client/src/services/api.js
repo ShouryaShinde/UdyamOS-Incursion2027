@@ -100,6 +100,9 @@ export async function getBudget() {
 }
 
 export async function uploadInvoice({ file, text, scenario, context }) {
+  let uploadedFile = null;
+  let uploadMode = 'demo';
+
   try {
     const formData = new FormData();
     if (file) formData.append('invoice', file);
@@ -111,50 +114,62 @@ export async function uploadInvoice({ file, text, scenario, context }) {
     });
 
     if (res.data?.invoice || res.data?.decision) {
-      return { data: res.data.invoice || res.data, mode: 'live' };
-    }
-  } catch {
-    let candidate = scenario;
-    if (!candidate && text) {
-      candidate = parseInvoiceText(text, context.suppliers, context.purchaseOrders);
-    } else if (!candidate && file) {
-      const sup = context.suppliers[0] || INITIAL_SUPPLIERS[0];
-      const po = context.purchaseOrders.find((p) => p.status === 'OPEN') || INITIAL_POS[0];
-      candidate = {
-        supplierId: sup.id,
-        supplierName: sup.name,
-        city: sup.city,
-        gstin: sup.gstin,
-        invoiceNumber: `INV-${Math.floor(2100 + Math.random() * 800)}`,
-        invoiceDate: new Date().toISOString().slice(0, 10),
-        poNumber: po.poNumber,
-        amount: po.totalAmount,
-        expectedAmount: po.totalAmount,
-        bankName: sup.bankName,
-        bankAccount: sup.accountNumber,
-        ifsc: sup.ifsc,
-        registeredBankName: sup.bankName,
-        registeredAccount: sup.accountNumber,
-        registeredIfsc: sup.ifsc,
-        items: po.items.map((item) => ({ ...item, poQty: item.qty, poRate: item.unitPrice })),
-        confidence: {
-          supplierName: 96,
-          invoiceNumber: 97,
-          amount: 95,
-          bank: 94,
-          poNumber: 95,
-          date: 98,
-        },
-        sourceType: 'file',
-        fileName: file.name,
+      return {
+        data: res.data.invoice || res.data,
+        uploadedFile: res.data?.file || null,
+        mode: 'live',
       };
     }
 
-    const evaluated = evaluateInvoiceRules(candidate, context);
-    return { data: evaluated, mode: 'demo' };
+    if (res.data?.file?.url) {
+      uploadedFile = res.data.file;
+      uploadMode = 'live';
+    }
+  } catch (err) {
+    if (err?.response?.status === 400 && err.response?.data?.error) {
+      throw new Error(err.response.data.error, { cause: err });
+    }
   }
 
-  return { data: evaluateInvoiceRules(scenario, context), mode: 'demo' };
+  let candidate = scenario;
+  if (!candidate && text) {
+    candidate = parseInvoiceText(text, context.suppliers, context.purchaseOrders);
+  } else if (!candidate && file) {
+    const sup = context.suppliers[0] || INITIAL_SUPPLIERS[0];
+    const po = context.purchaseOrders.find((p) => p.status === 'OPEN') || INITIAL_POS[0];
+    candidate = {
+      supplierId: sup.id,
+      supplierName: sup.name,
+      city: sup.city,
+      gstin: sup.gstin,
+      invoiceNumber: `INV-${Math.floor(2100 + Math.random() * 800)}`,
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      poNumber: po.poNumber,
+      amount: po.totalAmount,
+      expectedAmount: po.totalAmount,
+      bankName: sup.bankName,
+      bankAccount: sup.accountNumber,
+      ifsc: sup.ifsc,
+      registeredBankName: sup.bankName,
+      registeredAccount: sup.accountNumber,
+      registeredIfsc: sup.ifsc,
+      items: po.items.map((item) => ({ ...item, poQty: item.qty, poRate: item.unitPrice })),
+      confidence: {
+        supplierName: 96,
+        invoiceNumber: 97,
+        amount: 95,
+        bank: 94,
+        poNumber: 95,
+        date: 98,
+      },
+      sourceType: 'file',
+      fileName: uploadedFile?.originalName || file.name,
+      fileUrl: uploadedFile?.url || null,
+    };
+  }
+
+  const evaluated = evaluateInvoiceRules(candidate, context);
+  return { data: evaluated, uploadedFile, mode: uploadMode };
 }
 
 export async function updateInvoiceDecision(id, decision, note = '') {
