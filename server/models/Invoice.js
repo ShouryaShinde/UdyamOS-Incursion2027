@@ -14,10 +14,14 @@ const itemsSchema = new mongoose.Schema(
             min: 0.01
         },
 
-        price: {
+        unitPricePaise: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Price must be an integer number of paise"
+            }
         }
     },
     { _id: false }
@@ -27,7 +31,8 @@ const invoiceSchema = new mongoose.Schema(
     {
         invoiceNumber: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         supplierId: {
@@ -48,6 +53,12 @@ const invoiceSchema = new mongoose.Schema(
             default: null
         },
 
+        fileHash: {
+            type: String,
+            trim: true,
+            default: null
+        },
+
         invoiceDate: {
             type: Date,
             required: true
@@ -55,7 +66,13 @@ const invoiceSchema = new mongoose.Schema(
 
         dueDate: {
             type: Date,
-            required: true
+            required: true,
+            validate: {
+                validator: function (value) {
+                    return !this.invoiceDate || value >= this.invoiceDate;
+                },
+                message: "Due date cannot be earlier than invoice date"
+            }
         },
         
         items: {
@@ -63,14 +80,18 @@ const invoiceSchema = new mongoose.Schema(
             required: true,
             validate: {
                 validator: items => items.length > 0,
-                message: "Invoice order must contain at least one item"
+                message: "Invoice must contain at least one item"
             }
         },
 
-        totalAmount: {
+        totalAmountPaise: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Total amount must be an integer number of paise"
+            }
         },
 
         extractedData: {
@@ -78,7 +99,7 @@ const invoiceSchema = new mongoose.Schema(
             default: null
         },
 
-        matchSatus: {
+        matchStatus: {
             type: String,
             enum: ["pending", "matched", "partially_matched", "mismatched", "unmatched"],
             default: "pending"
@@ -86,7 +107,7 @@ const invoiceSchema = new mongoose.Schema(
 
         paymentStatus: {
             type: String,
-            enum: ["unpaid", "pending_approval", "approved", "processing", "paid", "rejected"],
+            enum: ["unpaid", "pending_approval", "approved", "processing", "paid", "rejected", "failed"],
             default: "unpaid"
         },
 
@@ -105,6 +126,9 @@ invoiceSchema.index(
     {shopOwnerId: 1, supplierId: 1, invoiceNumber: 1},
     {unique: true}
 );
+
+invoiceSchema.index({ shopOwnerId: 1, fileHash: 1 });
+invoiceSchema.index({ shopOwnerId: 1, createdAt: -1 });
 
 const Invoice = mongoose.model("Invoice", invoiceSchema) ;
 
