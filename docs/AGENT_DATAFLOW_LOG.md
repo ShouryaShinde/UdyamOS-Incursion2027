@@ -31,19 +31,14 @@
 ## 2. Current Codebase Snapshot (Verified 2026-12-22)
 
 ### Existing Files in `server/`
-- **Entry & Config:** `server/server.js`, `server/app.js`, `server/config/db.js`, `server/.env-example`
-- **Utils:** `server/utils/currency.js` (`rupeesToPaise`, `paiseToRupees`)
-- **Models (`server/models/`):** All 8 specification models present:
-  - `User.js`
-  - `Supplier.js`
-  - `PurchaseOrder.js`
-  - `Invoice.js`
-  - `Payment.js`
-  - `PaymentAttempt.js`
-  - `WeeklyBudget.js`
-  - `AuditLog.js`
+- **Entry & Config:** `server/server.js`, `server/app.js`, `server/config/db.js`, `server/.env-example`, `server/seed/seedData.js` (`npm run seed` / `node seed/seedData.js`)
+- **Utils:** `server/utils/currency.js` (`rupeesToPaise`, `paiseToRupees`, `computeLineItemsTotalPaise`), `server/utils/AppError.js`, `server/utils/asyncHandler.js`, `server/utils/masking.js`, `server/utils/weekBounds.js`, `server/utils/validators.js`, `server/utils/transaction.js`
+- **Middleware:** `server/middleware/authMiddleware.js`, `server/middleware/validateMiddleware.js`, `server/middleware/errorMiddleware.js`
+- **Models (`server/models/`):** All 8 specification models (`User.js`, `Supplier.js`, `PurchaseOrder.js`, `Invoice.js`, `Payment.js`, `PaymentAttempt.js`, `WeeklyBudget.js`, `AuditLog.js`)
+- **Services:** `server/services/verificationEngine.js`, `server/services/budgetService.js`, `server/services/auditService.js`
+- **Controllers:** `authController.js`, `supplierController.js`, `purchaseOrderController.js`, `invoiceController.js`, `budgetController.js`, `paymentController.js`, `auditController.js`
+- **Routes:** `authRoutes.js` (`/api/auth`), `supplierRoutes.js` (`/api/suppliers`), `purchaseOrderRoutes.js` (`/api/purchase-orders`), `invoiceRoutes.js` (`/api/invoices`), `budgetRoutes.js` (`/api/budgets`), `paymentRoutes.js` (`/api/payments`), `auditRoutes.js` (`/api/audit-logs`)
 - **OCR Module (Untouched per user instruction):** `server/routes/ocrRoutes.js` (mounted at `/api/ocr`), `server/controllers/ocrController.js`, `server/services/ocrService.js`, `server/ocr-engine/main.py`
-- **Empty Placeholders:** `server/middleware/.gitkeep`, `server/controllers/.gitkeep`, `server/routes/.gitkeep`, `server/services/.gitkeep`
 
 ### Schema & Code Audit Findings
 - **Resolved in Phase 1 (2026-12-22):**
@@ -59,17 +54,12 @@
 ## 3. Planned Implementation Roadmap (Data Flow)
 
 - [x] **Phase 1 — Finalize Models & Fixes:** Created `WeeklyBudget.js`; fixed `User.js` and `Invoice.js`; refined `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`. Verified all 8 models load and validate in Node.js.
-- [ ] **Phase 2 — Core Middleware & Helpers:** Auth middleware (JWT + `req.user`), Multer upload middleware, Zod request validation middleware, centralized error handler, audit-log service helper, account-number masking helper.
-- [ ] **Phase 3 — Auth, Supplier & PurchaseOrder Flows:**
-  - `authRoutes` / `authController` (register, login, me, logout)
-  - `supplierRoutes` / `supplierController` (CRUD, bank-detail change proposal & owner verification/rejection)
-  - `purchaseOrderRoutes` / `purchaseOrderController` (CRUD with server-recomputed `totalAmountPaise` and status transition checks)
-- [ ] **Phase 4 — Invoice Upload, Extraction & Matching Flows:**
-  - `invoiceRoutes` / `invoiceController` / `invoiceMatching` service (file upload + hash, OCR/structured extraction validation, duplicate check, PO line-item matching, status classification)
-- [ ] **Phase 5 — Weekly Budget & Mock Payment Flows:**
-  - `budgetRoutes` / `budgetController` / `budget` service (`Asia/Kolkata` week bounds, atomic conditional reservation, release/commit)
-  - `paymentRoutes` / `paymentController` / `payment` service (create `Payment` with verified `payeeDetails` snapshot, approval/rejection, mock `PaymentAttempt` execution, idempotency, `unknown` reconciliation)
-- [ ] **Phase 6 — Audit & Activity Feed:** `auditRoutes` / `auditController` (plain-language owner-scoped history with filtering).
+- [x] **Phase 2 — Core Middleware & Helpers:** Built `authMiddleware.js` (JWT + owner scoping), `validateMiddleware.js` (Zod v4 + ObjectId checks), `errorMiddleware.js`, `masking.js`, `weekBounds.js` (`Asia/Kolkata`), `auditService.js`, `validators.js`, and `transaction.js`.
+- [x] **Phase 3 — Auth, Supplier & PurchaseOrder Flows:** Built `authController`/`authRoutes`, `supplierController`/`supplierRoutes` (including bank-detail change proposal & owner review), and `purchaseOrderController`/`purchaseOrderRoutes` (server-recomputed totals + state transitions).
+- [x] **Phase 4 — Invoice Verification Engine & Decision Flows:** Built `verificationEngine.js` (duplicate detection, server arithmetic recomputation, PO line-item matching, supplier/bank verification, extracted-bank-detail diffing, budget availability check) and `invoiceController`/`invoiceRoutes`.
+- [x] **Phase 5 (Data-Flow Half) — Weekly Budget & Payment Lifecycle Control:** Built `budgetService.js` (atomic conditional reservation/release/commit), `budgetController`/`budgetRoutes`, and `paymentController`/`paymentRoutes` (approve/reject/cancel + `PaymentAttempt` listing; mock payment sandbox executor deferred per user scope).
+- [x] **Phase 6 — Audit & Activity Feed:** Built `auditController`/`auditRoutes` (`/api/audit-logs`).
+- [ ] **Phase 7 — Teammate Integrations & E2E DB Tests:** Plug in LLM extraction JSON into invoice workflow, wire mock payment sandbox executor (`PaymentAttempt` execution & reconciliation), and run integration tests against MongoDB.
 
 ---
 
@@ -95,3 +85,27 @@
   - Verified all 8 models import and validate cleanly via Node.js (`validateSync()`).
   - Verified no OCR files (`ocrRoutes.js`, `ocrController.js`, `ocrService.js`, `ocr-engine/`) were modified.
 - **Next Suggested Action:** Move to Phase 2 (auth & owner-scoping middleware, error/validation helpers, account masking, and audit-log helper) and Phase 3 (Auth, Supplier, and PurchaseOrder controllers & routes).
+
+### Entry #3 — 2026-12-22
+- **Prompt Summary:** Design and implement Controllers, Routes, and full Verification Engine checks; skip LLM extracted JSON and Payment sandbox service; leave OCR files untouched.
+- **Operations Performed:**
+  - Added utilities & middleware: `AppError.js`, `asyncHandler.js`, `masking.js`, `weekBounds.js`, `validators.js`, `transaction.js`, `computeLineItemsTotalPaise` in `currency.js`, `authMiddleware.js`, `validateMiddleware.js`, `errorMiddleware.js`.
+  - Built services: `auditService.js`, `budgetService.js` (atomic conditional `$expr` reserve/release/commit), and `verificationEngine.js` (duplicate number/hash check, server arithmetic recomputation, PO matching, supplier/bank verification & diff detection, budget availability check, routine vs owner-review classification).
+  - Built controllers & routes: `auth`, `suppliers`, `purchase-orders`, `invoices`, `budgets`, `payments`, and `audit-logs`, mounted in `server/app.js` with `cookie-parser`, `morgan`, `notFoundHandler`, and `errorHandler`.
+  - Updated `server/.env-example` with `JWT_SECRET` and `JWT_EXPIRES_IN`.
+  - Smoke-tested `app.js`, verification engine functions, currency/masking/week-bounds helpers, and HTTP routes (`/`, `/api/invoices` unauthenticated `401`, unknown route `404`).
+- **Next Suggested Action:** Add `JWT_SECRET` to `server/.env`, then run end-to-end API tests against MongoDB or integrate the LLM extraction / payment sandbox modules when ready.
+
+### Entry #4 — 2026-12-22
+- **Prompt Summary:** Insert synthetic dummy data into MongoDB so the team can test and validate the models, verification engine, controllers, and routes.
+- **Operations Performed:**
+  - Created idempotent seed script `server/seed/seedData.js` and added `"seed": "node seed/seedData.js"` to `server/package.json`.
+  - Executed `node seed/seedData.js` against MongoDB Atlas (`ac-lmnbe0e-shard-00-02.sswrywc.mongodb.net`), inserting synthetic records across all 8 collections:
+    - 2 Users (`owner@udyamos.test`, `owner2@udyamos.test`, password `TestOwner@123`) for multi-owner isolation testing.
+    - 4 Suppliers (verified `FreshHarvest Agro Traders`, verified with pending bank change `Deccan Packaging Co`, unverified `Metro Dairy Supplies`, and owner2's `Coastal Spices`).
+    - 3 WeeklyBudgets (Owner 1 current IST week: limit `5000000` / reserved `1250000` / spent `850000` paise; Owner 1 previous week; Owner 2 current week).
+    - 4 PurchaseOrders (`PO-2026-001`..`PO-2026-004`).
+    - 5 Invoices (`INV-FH-101` matched/approved, `INV-FH-100` matched/paid, `INV-DP-201` mismatched/pending_approval, `INV-MD-301` unmatched/pending_approval, `INV-FH-102` partially_matched/unpaid).
+    - 2 Payments + 1 PaymentAttempt (`MOCK-TXN-20261222-0001`).
+    - 6 AuditLogs covering upload, match/mismatch, bank-detail change, flagging, approval, and payment success.
+- **Next Suggested Action:** Log in via `POST /api/auth/login` with `owner@udyamos.test` / `TestOwner@123` (ensure `JWT_SECRET` is set in `server/.env`) and test supplier bank-change review, invoice verification/decision, budget reservation, and owner isolation.
