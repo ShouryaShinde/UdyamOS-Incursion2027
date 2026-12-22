@@ -15,10 +15,14 @@ const orderItemSchema = new mongoose.Schema(
             min: 0.01
         },
 
-        price: {
+        unitPricePaise: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Price must be an integer number of paise"
+            }
         }
     },
     { _id: false }
@@ -46,10 +50,14 @@ const purchaseOrderSchema = new mongoose.Schema(
             }
         },
 
-        totalAmount: {
+        totalAmountPaise: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Total amount must be an integer number of paise"
+            }
         },
 
         orderDate: {

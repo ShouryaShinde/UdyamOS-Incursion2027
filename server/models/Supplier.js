@@ -1,4 +1,63 @@
-import mongoose from "mongoose"
+import mongoose from "mongoose";
+
+
+const bankDetailsHistorySchema = new mongoose.Schema(
+    {
+        accountHolderName: {
+            type: String,
+            required: true
+        },
+
+        accountNumber: {
+            type: String,
+            required: true
+        },
+
+        ifscCode: {
+            type: String,
+            required: true
+        },
+
+        bankName: {
+            type: String,
+            required: true
+        },
+
+        upiId: {
+            type: String,
+            default: null
+        },
+
+        verificationStatus: {
+            type: String,
+            enum: ["pending", "verified", "rejected"],
+            required: true
+        },
+
+        changedAt: {
+            type: Date,
+            default: Date.now
+        },
+
+        verifiedAt: {
+            type: Date,
+            default: null
+        },
+
+        changedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            required: true
+        },
+
+        reason: {
+            type: String,
+            default: null
+        }
+    },
+    { _id: true }
+);
+
 
 const supplierSchema = new mongoose.Schema (
     {
@@ -80,6 +139,16 @@ const supplierSchema = new mongoose.Schema (
             type: mongoose.Schema.Types.ObjectId ,
             ref: "User",
             required: true
+        },
+
+        bankDetailsHistory: {
+            type: [bankDetailsHistorySchema],
+            default: []
+        },
+
+        bankDetailsVerifiedAt: {
+            type: Date,
+            default: null
         }
     }, 
     {

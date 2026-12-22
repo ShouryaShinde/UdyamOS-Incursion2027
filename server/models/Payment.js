@@ -21,18 +21,19 @@ const paymentSchema = new mongoose.Schema(
             required: true
         },
 
-        amount: {
+        amountPaise: {
             type: Number,
             required: true,
-            min: 0
+            min: 0,
+            validate: Number.isSafeInteger
         },
 
         currency: {
             type: String,
-            default: "INR"
+            default: "INR",
+            enum: ["INR"]
         },
 
-        // Snapshot of the payee details used for this payment
         payeeDetails: {
             accountHolderName: {
                 type: String,
@@ -60,6 +61,11 @@ const paymentSchema = new mongoose.Schema(
             }
         },
 
+        bankDetailsVersion: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null
+        },
+
         approvalStatus: {
             type: String,
             enum: [
@@ -78,25 +84,16 @@ const paymentSchema = new mongoose.Schema(
                 "processing",
                 "success",
                 "failed",
-                "cancelled"
+                "cancelled",
+                "unknown"
             ],
             default: "pending"
         },
 
         paymentMode: {
             type: String,
-            enum: ["mock", "upi", "bank_transfer"],
+            enum: ["mock"],
             default: "mock"
-        },
-
-        transactionReference: {
-            type: String,
-            default: null
-        },
-
-        failureReason: {
-            type: String,
-            default: null
         },
 
         approvedAt: {
@@ -114,7 +111,6 @@ const paymentSchema = new mongoose.Schema(
     }
 );
 
-// Prevent multiple payment records for the same invoice
 paymentSchema.index(
     { shopOwnerId: 1, invoiceId: 1 },
     { unique: true }
