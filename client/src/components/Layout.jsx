@@ -99,10 +99,10 @@ export default function Layout({ children }) {
         <div className="space-y-3 border-t border-[#E4E4DF] p-4">
           <div className="rounded-xl border border-[#E4E4DF] bg-white p-3">
             <p className="truncate text-sm font-bold text-[#111111]">
-              {user?.shopName || user?.name || 'Shop Owner'}
+              {user?.shopname || user?.businessName || user?.name || 'Shop Owner'}
             </p>
             <p className="truncate text-xs text-[#666666]">
-              {user?.contact || ''}
+              {user?.email || user?.phone || ''}
             </p>
           </div>
           <button
@@ -123,7 +123,7 @@ export default function Layout({ children }) {
               <Logo compact />
             </NavLink>
             <span className="truncate text-sm font-bold text-[#111111] sm:text-base">
-              {user?.shopName || 'UdyamOS'}
+              {user?.shopname || user?.businessName || 'UdyamOS'}
             </span>
           </div>
 

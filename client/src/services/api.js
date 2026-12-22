@@ -5,6 +5,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const apiClient = axios.create({
   baseURL: API_BASE,
   timeout: 15000,
+  withCredentials: true,
 });
 
 apiClient.interceptors.request.use((config) => {
@@ -53,20 +54,87 @@ function normalizeBudget(payload) {
   };
 }
 
-export async function loginRequest({ identifier, password }) {
+function buildAuthError(err, defaultMessage) {
+  const status = err?.response?.status;
+  const serverData = err?.response?.data;
+  const fieldErrors = {};
+
+  if (Array.isArray(serverData?.details)) {
+    for (const issue of serverData.details) {
+      if (issue?.path && issue?.message) {
+        fieldErrors[issue.path] = issue.message;
+      }
+    }
+  }
+
+  let message = defaultMessage;
+  if (status === 401) {
+    message = 'Email/mobile or password is incorrect';
+  } else if (typeof serverData?.message === 'string' && serverData.message.trim()) {
+    message = serverData.message.trim();
+  } else if (typeof serverData?.error === 'string' && serverData.error.trim()) {
+    message = serverData.error.trim();
+  }
+
+  if (message === 'Validation failed' && Object.keys(fieldErrors).length > 0) {
+    message = 'Please check the highlighted fields.';
+  }
+
+  const error = new Error(message, { cause: err });
+  error.fieldErrors = fieldErrors;
+  error.status = status;
+  return error;
+}
+
+export async function loginRequest({ email, phone, password }) {
   try {
-    const res = await apiClient.post('/auth/login', { identifier, password });
+    const payload = email ? { email, password } : { phone, password };
+    const res = await apiClient.post('/auth/login', payload);
     if (res.data?.token && res.data?.user) {
       return { token: res.data.token, user: res.data.user };
     }
     throw new Error('Could not sign in. Please try again.');
   } catch (err) {
     logApiError('POST /auth/login', err);
-    const serverMsg = err?.response?.data?.error || err?.response?.data?.message;
-    if (typeof serverMsg === 'string' && serverMsg.trim()) {
-      throw new Error(serverMsg.trim(), { cause: err });
+    throw buildAuthError(err, 'Could not sign in. Please try again.');
+  }
+}
+
+export async function registerRequest({
+  name,
+  email,
+  password,
+  shopname,
+  phone,
+  businessAddress,
+}) {
+  try {
+    const payload = {
+      name,
+      email,
+      password,
+      shopname,
+      ...(phone ? { phone } : {}),
+      ...(businessAddress && Object.values(businessAddress).some(Boolean)
+        ? { businessAddress }
+        : {}),
+    };
+    const res = await apiClient.post('/auth/register', payload);
+    if (res.data?.token && res.data?.user) {
+      return { token: res.data.token, user: res.data.user };
     }
-    throw new Error('Could not sign in. Please try again.', { cause: err });
+    throw new Error('Could not create your account. Please try again.');
+  } catch (err) {
+    logApiError('POST /auth/register', err);
+    throw buildAuthError(err, 'Could not create your account. Please try again.');
+  }
+}
+
+export async function logoutRequest() {
+  try {
+    await apiClient.post('/auth/logout');
+  } catch (err) {
+    logApiError('POST /auth/logout', err);
   }
 }
 

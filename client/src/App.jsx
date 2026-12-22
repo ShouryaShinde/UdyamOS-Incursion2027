@@ -4,6 +4,7 @@ import { AppDataProvider } from './context/AppDataContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
 import DashboardPage from './pages/DashboardPage';
 import UploadInvoicePage from './pages/UploadInvoicePage';
 import StockPage from './pages/StockPage';
@@ -25,6 +26,7 @@ export default function App() {
         <AppDataProvider>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
             <Route
               path="/"
               element={
