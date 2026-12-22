@@ -1,5 +1,5 @@
 import mongoose from "mongoose" ;
-import bcrypt from "bcrypt" ;
+import bcrypt from "bcryptjs";
 
 
 //User collection Schema
@@ -29,12 +29,37 @@ const userSchema = new mongoose.Schema(
         shopname: {
             type: String,
             required: true,
-            trim: true
+            trim: true,
+            alias: "businessName"
+        },
+
+        phone: {
+            type: String,
+            trim: true,
+            default: null
+        },
+
+        businessAddress: {
+            street: { type: String, trim: true },
+            city: { type: String, trim: true },
+            state: { type: String, trim: true },
+            pincode: { type: String, trim: true }
+        },
+
+        isActive: {
+            type: Boolean,
+            default: true
         }
     }, 
     {
         // Stores timestamp, createdAt, updatedAt
-        timestamps: true     
+        timestamps: true,
+        toJSON: {
+            transform(_doc, ret) {
+                delete ret.password;
+                return ret;
+            }
+        }
     }
 );
 
@@ -42,7 +67,7 @@ const userSchema = new mongoose.Schema(
 userSchema.pre("save", async function() {
     if(!this.isModified("password")) return ;
 
-    this.password = bcrypt.hash(this.password, 12) ;
+    this.password = await bcrypt.hash(this.password, 12) ;
 });
 
 // Compare passwords

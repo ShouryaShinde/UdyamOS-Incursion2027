@@ -32,7 +32,8 @@ const purchaseOrderSchema = new mongoose.Schema(
     {
         orderNumber: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         supplierId: {
@@ -96,6 +97,8 @@ purchaseOrderSchema.index(
     { shopOwnerId: 1, orderNumber: 1 },
     { unique: true }
 );
+
+purchaseOrderSchema.index({ shopOwnerId: 1, supplierId: 1, orderDate: -1 });
 
 const PurchaseOrder = mongoose.model(
     "PurchaseOrder",

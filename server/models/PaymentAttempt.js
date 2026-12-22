@@ -12,14 +12,21 @@ const paymentAttemptSchema = new mongoose.Schema(
         attemptNumber: {
             type: Number,
             required: true,
-            min: 1
+            min: 1,
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Attempt number must be an integer"
+            }
         },
 
         amountPaise: {
             type: Number,
             required: true,
             min: 0,
-            validate: Number.isSafeInteger
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Amount must be an integer number of paise"
+            }
         },
 
         status: {

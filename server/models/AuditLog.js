@@ -77,6 +77,7 @@ const auditLogSchema = new mongoose.Schema(
 );
 
 auditLogSchema.index({ shopOwnerId: 1, createdAt: -1 });
+auditLogSchema.index({ shopOwnerId: 1, entityType: 1, entityId: 1, createdAt: -1 });
 
 const AuditLog = mongoose.model("AuditLog", auditLogSchema);
 

@@ -25,7 +25,10 @@ const paymentSchema = new mongoose.Schema(
             type: Number,
             required: true,
             min: 0,
-            validate: Number.isSafeInteger
+            validate: {
+                validator: Number.isSafeInteger,
+                message: "Amount must be an integer number of paise"
+            }
         },
 
         currency: {
@@ -115,6 +118,8 @@ paymentSchema.index(
     { shopOwnerId: 1, invoiceId: 1 },
     { unique: true }
 );
+
+paymentSchema.index({ shopOwnerId: 1, paymentStatus: 1, createdAt: -1 });
 
 const Payment = mongoose.model("Payment", paymentSchema);
 

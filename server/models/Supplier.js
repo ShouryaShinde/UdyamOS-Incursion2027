@@ -5,22 +5,27 @@ const bankDetailsHistorySchema = new mongoose.Schema(
     {
         accountHolderName: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         accountNumber: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         ifscCode: {
             type: String,
-            required: true
+            required: true,
+            uppercase: true,
+            trim: true
         },
 
         bankName: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
 
         upiId: {
@@ -91,6 +96,7 @@ const supplierSchema = new mongoose.Schema (
             accountNumber: {
                 type: String,
                 required: true,
+                trim: true
             },
 
             ifscCode: {
