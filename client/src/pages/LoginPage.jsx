@@ -1,0 +1,179 @@
+import { useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import Logo from '../components/Logo';
+import Card from '../components/ui/Card';
+import Button from '../components/ui/Button';
+import Input from '../components/ui/Input';
+import Pill from '../components/ui/Pill';
+import { ShopkeeperHeroSvg } from '../components/ui/ShopIllustrations';
+import { useAuth } from '../context/AuthContext';
+
+export default function LoginPage() {
+  const { isAuthenticated, login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from?.pathname || '/';
+
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    return <Navigate to={redirectTo} replace />;
+  }
+
+  const validate = () => {
+    const errors = {};
+    const trimmed = identifier.trim();
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+    const digitsOnly = trimmed.replace(/[\s+-]/g, '');
+    const isMobile = /^(91)?[6-9]\d{9}$/.test(digitsOnly);
+
+    if (!trimmed) {
+      errors.identifier = 'Please enter your mobile number or email.';
+    } else if (!isEmail && !isMobile) {
+      errors.identifier = 'Enter a valid 10-digit mobile number or email address.';
+    }
+
+    if (!password) {
+      errors.password = 'Please enter your password.';
+    } else if (password.length < 6) {
+      errors.password = 'Password must be at least 6 characters.';
+    }
+
+    return errors;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setIsSubmitting(true);
+    try {
+      await login({ identifier: identifier.trim(), password });
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setFormError(err?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-[#111111]">
+      <div className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-5 py-10 lg:grid-cols-2 lg:gap-14 lg:px-8">
+        <div className="flex flex-col items-start">
+          <Logo showTagline />
+          <p className="mt-4 text-base text-[#666666] sm:text-lg">
+            AI that understands business owners.
+          </p>
+
+          <div className="mt-8 w-full max-w-md">
+            <ShopkeeperHeroSvg className="h-auto w-full" />
+          </div>
+
+          <div className="mt-6 hidden max-w-md rounded-2xl bg-[#111111] px-5 py-4 text-white lg:block">
+            <p className="text-sm font-bold leading-snug">
+              AI reads.{' '}
+              <span className="text-[#FFC914]">The backend decides.</span>{' '}
+              You confirm.
+            </p>
+          </div>
+        </div>
+
+        <div className="mx-auto w-full max-w-md">
+          <Card className="p-6 sm:p-8">
+            <Pill>Shop Login</Pill>
+            <h1 className="mt-4 text-3xl font-black tracking-[-0.02em] text-[#111111]">
+              Welcome back
+            </h1>
+            <p className="mt-1.5 text-sm text-[#666666]">
+              Sign in to manage your invoices, stock, and sales.
+            </p>
+
+            {formError && (
+              <div
+                className="mt-5 rounded-xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]"
+                role="alert"
+              >
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+              <Input
+                id="login-identifier"
+                type="text"
+                autoComplete="username"
+                label="Mobile number or email"
+                placeholder="Enter mobile number or email"
+                value={identifier}
+                onChange={(e) => {
+                  setIdentifier(e.target.value);
+                  if (fieldErrors.identifier) {
+                    setFieldErrors((prev) => ({ ...prev, identifier: '' }));
+                  }
+                }}
+                error={fieldErrors.identifier}
+              />
+
+              <Input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                label="Password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: '' }));
+                  }
+                }}
+                error={fieldErrors.password}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#666666] hover:bg-[#F5F6F1] hover:text-[#111111]"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={2} />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={2} />
+                    )}
+                  </button>
+                }
+              />
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? 'Signing in...' : 'Login'}
+                  <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          <p className="mt-4 text-center text-xs text-[#666666]">
+            Simple, safe invoicing and stock tracking for your shop.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
