@@ -1,0 +1,27 @@
+export default function Pill({
+  variant = 'yellow',
+  size = 'md',
+  className = '',
+  children,
+}) {
+  const variants = {
+    yellow: 'bg-[#FFC914] text-[#111111]',
+    dark: 'bg-[#111111] text-white',
+    softYellow: 'bg-[#FFF4C2] text-[#111111] border border-[#EED87B]',
+    muted: 'bg-[#F5F6F1] text-[#666666] border border-[#E4E4DF]',
+    white: 'bg-white text-[#111111] border border-[#E4E4DF]',
+  };
+
+  const sizes = {
+    sm: 'px-2.5 py-1 text-[10px] tracking-[0.12em]',
+    md: 'px-3.5 py-1.5 text-[11px] tracking-[0.14em]',
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold uppercase ${variants[variant] || variants.yellow} ${sizes[size] || sizes.md} ${className}`}
+    >
+      {children}
+    </span>
+  );
+}
