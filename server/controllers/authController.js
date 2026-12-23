@@ -21,25 +21,48 @@ const getCookieOptions = () => ({
     maxAge: 7 * 24 * 60 * 60 * 1000
 });
 
+const normalizePhone = (rawPhone) => {
+    if (!rawPhone || typeof rawPhone !== "string") return null;
+    const digits = rawPhone.replace(/[\s+-]/g, "");
+    if (!digits) return null;
+    if (digits.length === 12 && digits.startsWith("91")) {
+        return digits.slice(2);
+    }
+    return digits;
+};
+
 export const register = asyncHandler(async (req, res) => {
     const { name, email, password, shopname, businessName, phone, businessAddress } = req.body;
     const resolvedShopName = (shopname || businessName || "").trim();
+    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedPhone = normalizePhone(phone);
 
     if (!resolvedShopName) {
         throw new AppError(400, "Shop or business name is required");
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
-    if (existing) {
-        throw new AppError(409, "An account with this email already exists");
+    const existingByEmail = await User.findOne({ email: normalizedEmail });
+    if (existingByEmail) {
+        throw new AppError(409, "An account with this email already exists", [
+            { path: "email", message: "An account with this email already exists" }
+        ]);
+    }
+
+    if (normalizedPhone) {
+        const existingByPhone = await User.findOne({ phone: normalizedPhone });
+        if (existingByPhone) {
+            throw new AppError(409, "An account with this mobile number already exists", [
+                { path: "phone", message: "An account with this mobile number already exists" }
+            ]);
+        }
     }
 
     const user = await User.create({
         name,
-        email,
+        email: normalizedEmail,
         password,
         shopname: resolvedShopName,
-        phone: phone ?? null,
+        phone: normalizedPhone,
         businessAddress
     });
 
@@ -54,11 +77,19 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-    const { email, password } = req.body;
+    const { email, phone, password } = req.body;
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+    let user = null;
+    if (email) {
+        user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
+    } else if (phone) {
+        const normalizedPhone = normalizePhone(phone);
+        const candidates = [phone.trim(), normalizedPhone].filter(Boolean);
+        user = await User.findOne({ phone: { $in: candidates } }).select("+password");
+    }
+
     if (!user || !(await user.comparePasswords(password))) {
-        throw new AppError(401, "Invalid email or password");
+        throw new AppError(401, "Invalid email/mobile or password");
     }
 
     if (user.isActive === false) {

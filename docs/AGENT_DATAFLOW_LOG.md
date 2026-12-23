@@ -109,3 +109,13 @@
     - 2 Payments + 1 PaymentAttempt (`MOCK-TXN-20261222-0001`).
     - 6 AuditLogs covering upload, match/mismatch, bank-detail change, flagging, approval, and payment success.
 - **Next Suggested Action:** Log in via `POST /api/auth/login` with `owner@udyamos.test` / `TestOwner@123` (ensure `JWT_SECRET` is set in `server/.env`) and test supplier bank-change review, invoice verification/decision, budget reservation, and owner isolation.
+
+### Entry #5 — 2026-12-23
+- **Prompt Summary:** Connect the server Login/Sign Up logic with the frontend pages and ensure details are stored in MongoDB.
+- **Operations Performed:**
+  - Inspected `client/src/pages/LoginPage.jsx`, `client/src/pages/SignupPage.jsx`, `client/src/context/AuthContext.jsx`, `client/src/services/api.js`, `client/.env`, and `server/.env` settings.
+  - Added phone-number normalization + lookup (`email` or `phone`) in `server/controllers/authController.js` and `server/routes/authRoutes.js`, plus a partial unique index on `phone` in `server/models/User.js` (`phone` stored when provided as normalized 10-digit string).
+  - Updated `server/app.js` CORS configuration to allow comma-separated `CLIENT_URL` entries and local Vite origins (`http://localhost:5173`, `http://127.0.0.1:5173`) in non-production (fixing mismatch with `CLIENT_URL=https://localhost:5173` in `.env`).
+  - Added `getMeRequest` in `client/src/services/api.js` and session hydration/validation (`GET /api/auth/me`) in `client/src/context/AuthContext.jsx`.
+  - Verified `client` Vite production build (`vite build`) and executed an end-to-end auth test against MongoDB Atlas (`register` -> DB persistence check -> email login -> phone login -> `GET /api/auth/me` -> CORS `http://localhost:5173` -> `401` invalid password -> `409` duplicate email).
+- **Next Suggested Action:** Start `server` and `client` dev servers to test Login/Sign Up interactively in the browser, or wire the remaining `client/src/services/api.js` endpoints (`/budgets/current`, `/invoices/:id/decision`) to match the new backend routes.

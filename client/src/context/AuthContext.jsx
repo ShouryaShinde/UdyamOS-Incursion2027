@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { loginRequest, logoutRequest, registerRequest } from '../services/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { getMeRequest, loginRequest, logoutRequest, registerRequest } from '../services/api';
 
 const AUTH_STORAGE_KEY = 'udyamos_auth';
 
@@ -33,6 +33,44 @@ export function AuthProvider({ children }) {
     return next;
   }, []);
 
+  const clearSession = useCallback(() => {
+    setSession(null);
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    getMeRequest()
+      .then((freshUser) => {
+        if (!active || !freshUser) return;
+        setSession((prev) => {
+          if (!prev?.token) return prev;
+          const next = { token: prev.token, user: freshUser };
+          try {
+            localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            return next;
+          }
+          return next;
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err?.response?.status === 401 || err?.response?.status === 403) {
+          clearSession();
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.token, clearSession]);
+
   const login = useCallback(async ({ email, phone, password }) => {
     const res = await loginRequest({ email, phone, password });
     return persistSession(res);
@@ -45,13 +83,8 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     logoutRequest();
-    setSession(null);
-    try {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-    } catch {
-      return undefined;
-    }
-  }, []);
+    clearSession();
+  }, [clearSession]);
 
   const value = useMemo(
     () => ({
