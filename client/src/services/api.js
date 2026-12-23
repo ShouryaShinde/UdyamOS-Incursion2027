@@ -138,6 +138,11 @@ export async function logoutRequest() {
   }
 }
 
+export async function getMeRequest() {
+  const res = await apiClient.get('/auth/me');
+  return res.data?.user || null;
+}
+
 export async function getInvoices() {
   try {
     const res = await apiClient.get('/invoices');
