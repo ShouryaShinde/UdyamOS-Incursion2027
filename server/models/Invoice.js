@@ -111,6 +111,11 @@ const invoiceSchema = new mongoose.Schema(
             default: "unpaid"
         },
 
+        stockConfirmedAt: {
+            type: Date,
+            default: null
+        },
+
         shopOwnerId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",

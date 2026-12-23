@@ -1,13 +1,16 @@
 import express from "express";
 import { z } from "zod";
 import {
+    confirmInvoiceStock,
     createInvoice,
     decideInvoice,
     getInvoiceById,
     listInvoices,
+    uploadInvoiceFile,
     verifyInvoice
 } from "../controllers/invoiceController.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
+import { handleInvoiceUpload } from "../middleware/upload.js";
 import {
     validateBody,
     validateObjectIds,
@@ -72,12 +75,34 @@ const decideInvoiceSchema = z.object({
     reason: z.string().trim().nullable().optional()
 });
 
+const confirmStockSchema = z.object({
+    items: z
+        .array(
+            z.object({
+                productId: objectIdSchema.optional(),
+                newProduct: z
+                    .object({
+                        productName: z.string().trim().min(1),
+                        sku: z.string().trim().nullable().optional(),
+                        category: z.string().trim().optional(),
+                        unit: z.string().trim().optional(),
+                        reorderLevel: z.number().finite().min(0).optional()
+                    })
+                    .optional(),
+                quantity: z.number().finite().min(0.01, "Quantity must be greater than 0"),
+                unitPricePaise: paiseSchema.optional()
+            })
+        )
+        .min(1, "Confirm at least one product item")
+});
+
 const listInvoicesQuerySchema = z.object({
     supplierId: objectIdSchema.optional(),
     matchStatus: matchStatusEnum.optional(),
     paymentStatus: invoicePaymentStatusEnum.optional()
 });
 
+router.post("/upload", handleInvoiceUpload, uploadInvoiceFile);
 router.post("/", validateBody(createInvoiceSchema), createInvoice);
 router.get("/", validateQuery(listInvoicesQuerySchema), listInvoices);
 router.get("/:id", validateObjectIds("id"), getInvoiceById);
@@ -92,6 +117,12 @@ router.post(
     validateObjectIds("id"),
     validateBody(decideInvoiceSchema),
     decideInvoice
+);
+router.post(
+    "/:id/confirm-stock",
+    validateObjectIds("id"),
+    validateBody(confirmStockSchema),
+    confirmInvoiceStock
 );
 
 export default router;

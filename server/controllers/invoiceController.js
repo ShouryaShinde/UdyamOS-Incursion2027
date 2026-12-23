@@ -1,9 +1,14 @@
+import crypto from "crypto";
+import fs from "fs";
 import Invoice from "../models/Invoice.js";
 import Payment from "../models/Payment.js";
+import Product from "../models/Product.js";
 import PurchaseOrder from "../models/PurchaseOrder.js";
+import StockMovement from "../models/StockMovement.js";
 import Supplier from "../models/Supplier.js";
 import { recordAuditLog } from "../services/auditService.js";
 import { releaseBudgetAtomic, reserveBudgetAtomic } from "../services/budgetService.js";
+import { extractInvoiceText } from "../services/ocrService.js";
 import {
     runVerificationEngine,
     verifySupplierAndBankDetails
@@ -568,5 +573,271 @@ export const decideInvoice = asyncHandler(async (req, res) => {
         success: true,
         invoice: approvedResult.invoice,
         payment: sanitizePayment(approvedResult.payment)
+    });
+});
+
+const suggestItemsFromTranscript = (transcript, ownerProducts) => {
+    if (!transcript || typeof transcript !== "string") return [];
+    const lines = transcript
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length >= 2);
+
+    const suggestions = [];
+    for (const line of lines) {
+        const lower = line.toLowerCase();
+        const match = ownerProducts.find((prod) =>
+            lower.includes(prod.productName.toLowerCase())
+        );
+        if (!match) continue;
+        const numbers = line.match(/\d+(?:\.\d{1,2})?/g) || [];
+        const qty = numbers.length >= 1 ? Number(numbers[0]) : 1;
+        suggestions.push({
+            rawLine: line,
+            productName: match.productName,
+            matchedProductId: match._id,
+            quantity: Number.isFinite(qty) && qty > 0 ? qty : 1,
+            unitPricePaise: match.unitPricePaise,
+            needsCheck: true
+        });
+    }
+    return suggestions;
+};
+
+export const uploadInvoiceFile = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
+    const rawText = typeof req.body?.rawText === "string" ? req.body.rawText.trim() : "";
+
+    if (!req.file && !rawText) {
+        throw new AppError(400, "Please attach an invoice file or paste bill text.");
+    }
+
+    let fileInfo = null;
+    let fileHash = null;
+    let transcript = rawText || null;
+    let ocrStatus = rawText ? "text_provided" : "skipped";
+    let ocrMode = null;
+
+    if (req.file) {
+        const fileBuffer = fs.readFileSync(req.file.path);
+        fileHash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
+        const publicPath = `/uploads/${req.file.filename}`;
+        const origin = `${req.protocol}://${req.get("host")}`;
+
+        fileInfo = {
+            filename: req.file.filename,
+            originalName: req.file.originalname,
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            path: publicPath,
+            url: `${origin}${publicPath}`
+        };
+
+        const isImage = ["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype);
+        if (isImage) {
+            try {
+                const ocrResult = await extractInvoiceText(req.file.path);
+                transcript = ocrResult.transcript || null;
+                ocrMode = ocrResult.modelMode || null;
+                ocrStatus = transcript ? "completed" : "empty";
+            } catch (err) {
+                console.warn("[UdyamOS] OCR service unavailable:", err?.message || err);
+                ocrStatus = "unavailable";
+            }
+        } else {
+            ocrStatus = "manual_review";
+        }
+    }
+
+    const duplicateByHash = fileHash
+        ? await Invoice.findOne({ shopOwnerId, fileHash }).select("invoiceNumber _id")
+        : null;
+
+    const ownerProducts = await Product.find({ shopOwnerId }).select(
+        "productName unit unitPricePaise quantity reorderLevel"
+    );
+    const suggestedItems = suggestItemsFromTranscript(transcript, ownerProducts);
+
+    res.status(req.file ? 201 : 200).json({
+        success: true,
+        file: fileInfo,
+        fileHash,
+        duplicateWarning: duplicateByHash
+            ? {
+                  existingInvoiceId: duplicateByHash._id,
+                  invoiceNumber: duplicateByHash.invoiceNumber
+              }
+            : null,
+        ocrStatus,
+        ocrMode,
+        transcript,
+        suggestedItems
+    });
+});
+
+/**
+ * Confirms extracted invoice items and increases product stock ONCE.
+ * Completely decoupled from payment approval — never touches Payment or WeeklyBudget.
+ */
+export const confirmInvoiceStock = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
+    const invoiceId = req.params.id;
+    const { items } = req.body;
+
+    const outcome = await runWithOptionalTransaction(async (session) => {
+        const now = new Date();
+        const existingCheck = await Invoice.findOne({ _id: invoiceId, shopOwnerId }).session(
+            session || null
+        );
+        if (!existingCheck) {
+            throw new AppError(404, "Invoice not found");
+        }
+
+        const locked = await Invoice.findOneAndUpdate(
+            { _id: invoiceId, shopOwnerId, stockConfirmedAt: null },
+            { $set: { stockConfirmedAt: now } },
+            { returnDocument: "before", session: session || undefined }
+        );
+
+        if (!locked) {
+            return {
+                alreadyConfirmed: true,
+                invoice: existingCheck,
+                stockChanges: []
+            };
+        }
+
+        const aggregated = new Map();
+        for (const line of items) {
+            const qty = line.quantity;
+            if (!Number.isFinite(qty) || qty <= 0) continue;
+
+            let targetProduct = null;
+            if (line.productId) {
+                targetProduct = await Product.findOne({
+                    _id: line.productId,
+                    shopOwnerId
+                }).session(session || null);
+                if (!targetProduct) {
+                    throw new AppError(404, "Selected product was not found for this shop owner");
+                }
+            } else if (line.newProduct?.productName) {
+                const name = line.newProduct.productName.trim();
+                targetProduct = await Product.findOne({
+                    shopOwnerId,
+                    productName: name
+                }).session(session || null);
+
+                if (!targetProduct) {
+                    const [created] = await Product.create(
+                        [
+                            {
+                                shopOwnerId,
+                                productName: name,
+                                sku: line.newProduct.sku?.trim() || null,
+                                category: line.newProduct.category?.trim() || "General",
+                                unit: line.newProduct.unit?.trim() || "units",
+                                quantity: 0,
+                                reorderLevel: line.newProduct.reorderLevel ?? 0,
+                                unitPricePaise: line.unitPricePaise ?? 0
+                            }
+                        ],
+                        { session }
+                    );
+                    targetProduct = created;
+                }
+            } else {
+                continue;
+            }
+
+            const key = String(targetProduct._id);
+            const prev = aggregated.get(key);
+            if (prev) {
+                prev.quantity += qty;
+                if (line.unitPricePaise !== undefined) {
+                    prev.unitPricePaise = line.unitPricePaise;
+                }
+            } else {
+                aggregated.set(key, {
+                    product: targetProduct,
+                    quantity: qty,
+                    unitPricePaise: line.unitPricePaise
+                });
+            }
+        }
+
+        const stockChanges = [];
+        for (const { product: targetProduct, quantity: qty, unitPricePaise } of aggregated.values()) {
+            const idempotencyKey = `invoice:${invoiceId}:product:${targetProduct._id}`;
+            const before = targetProduct.quantity;
+
+            await StockMovement.create(
+                [
+                    {
+                        shopOwnerId,
+                        productId: targetProduct._id,
+                        type: "purchase",
+                        quantity: qty,
+                        sourceId: existingCheck._id,
+                        idempotencyKey
+                    }
+                ],
+                { session }
+            );
+
+            const updateFields = { $inc: { quantity: qty } };
+            if (unitPricePaise !== undefined) {
+                updateFields.$set = { unitPricePaise };
+            }
+
+            const updatedProduct = await Product.findOneAndUpdate(
+                { _id: targetProduct._id, shopOwnerId },
+                updateFields,
+                { returnDocument: "after", session: session || undefined }
+            );
+
+            stockChanges.push({
+                productId: updatedProduct._id,
+                productName: updatedProduct.productName,
+                unit: updatedProduct.unit,
+                before,
+                added: qty,
+                after: updatedProduct.quantity
+            });
+        }
+
+        const updatedInvoice = await Invoice.findById(invoiceId).session(session || null);
+
+        await recordAuditLog({
+            shopOwnerId,
+            actorType: "user",
+            actorId: shopOwnerId,
+            action: "INVOICE_PROCESSED",
+            entityType: "Invoice",
+            entityId: existingCheck._id,
+            description: `Owner confirmed stock for invoice '${existingCheck.invoiceNumber}' (${stockChanges.length} product(s) increased). Payment status unchanged.`,
+            metadata: {
+                stockConfirmedAt: now,
+                itemCount: stockChanges.length
+            },
+            severity: "info",
+            session
+        });
+
+        return {
+            alreadyConfirmed: false,
+            invoice: updatedInvoice,
+            stockChanges
+        };
+    });
+
+    res.status(200).json({
+        success: true,
+        alreadyConfirmed: outcome.alreadyConfirmed,
+        message: outcome.alreadyConfirmed
+            ? "Stock for this invoice was already confirmed."
+            : "Stock updated.",
+        invoice: outcome.invoice,
+        stockChanges: outcome.stockChanges
     });
 });
