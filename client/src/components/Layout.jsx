@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -8,8 +9,10 @@ import {
   LogOut,
   CheckCircle2,
   AlertCircle,
+  UserCog,
 } from 'lucide-react';
 import Logo from './Logo';
+import OwnerProfileModal from './OwnerProfileModal';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { LANGUAGES } from '../i18n/translations';
@@ -26,6 +29,7 @@ export default function Layout({ children }) {
   const { user, logout } = useAuth();
   const { pendingInvoices, lowStockItems, lang, setLang, toast } = useAppData();
   const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -97,14 +101,26 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="space-y-3 border-t border-[#E4E4DF] p-4">
-          <div className="rounded-xl border border-[#E4E4DF] bg-white p-3">
-            <p className="truncate text-sm font-bold text-[#111111]">
-              {user?.shopname || user?.businessName || user?.name || 'Shop Owner'}
-            </p>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            className="w-full cursor-pointer rounded-xl border border-[#E4E4DF] bg-white p-3 text-left transition-colors hover:border-[#111111]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-sm font-bold text-[#111111]">
+                {user?.shopname || user?.businessName || user?.name || 'Shop Owner'}
+              </p>
+              <UserCog className="h-4 w-4 shrink-0 text-[#666666]" />
+            </div>
             <p className="truncate text-xs text-[#666666]">
               {user?.email || user?.phone || ''}
             </p>
-          </div>
+            <p className="mt-1 text-[11px] font-bold text-[#111111] underline decoration-[#FFC914] decoration-2 underline-offset-2">
+              {user?.payerBankDetails?.bankName
+                ? `${user.payerBankDetails.bankName} · Edit details`
+                : 'Add shop bank details'}
+            </p>
+          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -151,6 +167,16 @@ export default function Layout({ children }) {
                 );
               })}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] hover:bg-[#F5F6F1]"
+              title="Shop Profile & Payer Bank Details"
+            >
+              <UserCog className="h-4 w-4" strokeWidth={2} />
+              <span className="hidden sm:inline">Shop Bank</span>
+            </button>
 
             <button
               type="button"
@@ -212,6 +238,7 @@ export default function Layout({ children }) {
           <span>{toast.message}</span>
         </div>
       )}
+      {profileOpen && <OwnerProfileModal onClose={() => setProfileOpen(false)} />}
     </div>
   );
 }

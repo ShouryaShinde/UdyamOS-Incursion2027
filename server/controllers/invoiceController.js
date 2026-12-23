@@ -21,6 +21,15 @@ const buildPayeeSnapshot = (supplier) => ({
     upiId: supplier.bankDetails.upiId ?? null
 });
 
+const buildPayerSnapshot = (user) => ({
+    shopName: user?.shopname || user?.businessName || user?.name || null,
+    accountHolderName: user?.payerBankDetails?.accountHolderName || user?.name || null,
+    accountNumber: user?.payerBankDetails?.accountNumber || null,
+    ifscCode: user?.payerBankDetails?.ifscCode || null,
+    bankName: user?.payerBankDetails?.bankName || null,
+    upiId: user?.payerBankDetails?.upiId || null
+});
+
 /**
  * Creates an invoice and runs all deterministic verification engine checks:
  * duplicate detection, server total recomputation, PO matching, supplier/bank verification,
@@ -166,6 +175,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
                         amountPaise: verification.computedTotalPaise,
                         currency: "INR",
                         payeeDetails: buildPayeeSnapshot(supplier),
+                        payerDetails: buildPayerSnapshot(req.user),
                         bankDetailsVersion: verification.bankCheck.bankDetailsVersion,
                         approvalStatus: "not_required",
                         paymentStatus: "pending",
@@ -500,6 +510,7 @@ export const decideInvoice = asyncHandler(async (req, res) => {
         let payment;
         if (existingPayment) {
             existingPayment.payeeDetails = buildPayeeSnapshot(supplier);
+            existingPayment.payerDetails = buildPayerSnapshot(req.user);
             existingPayment.bankDetailsVersion = bankCheck.bankDetailsVersion;
             existingPayment.amountPaise = invoice.totalAmountPaise;
             existingPayment.approvalStatus = "approved";
@@ -516,6 +527,7 @@ export const decideInvoice = asyncHandler(async (req, res) => {
                         amountPaise: invoice.totalAmountPaise,
                         currency: "INR",
                         payeeDetails: buildPayeeSnapshot(supplier),
+                        payerDetails: buildPayerSnapshot(req.user),
                         bankDetailsVersion: bankCheck.bankDetailsVersion,
                         approvalStatus: "approved",
                         paymentStatus: "pending",

@@ -64,6 +64,38 @@ const paymentSchema = new mongoose.Schema(
             }
         },
 
+        payerDetails: {
+            shopName: {
+                type: String,
+                default: null
+            },
+
+            accountHolderName: {
+                type: String,
+                default: null
+            },
+
+            accountNumber: {
+                type: String,
+                default: null
+            },
+
+            ifscCode: {
+                type: String,
+                default: null
+            },
+
+            bankName: {
+                type: String,
+                default: null
+            },
+
+            upiId: {
+                type: String,
+                default: null
+            }
+        },
+
         bankDetailsVersion: {
             type: mongoose.Schema.Types.ObjectId,
             default: null

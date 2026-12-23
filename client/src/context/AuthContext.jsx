@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { getMeRequest, loginRequest, logoutRequest, registerRequest } from '../services/api';
+import {
+  getMeRequest,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+  updateMeRequest,
+} from '../services/api';
 
 const AUTH_STORAGE_KEY = 'udyamos_auth';
 
@@ -81,6 +87,21 @@ export function AuthProvider({ children }) {
     return persistSession(res);
   }, [persistSession]);
 
+  const updateProfile = useCallback(async (payload) => {
+    const updatedUser = await updateMeRequest(payload);
+    setSession((prev) => {
+      if (!prev?.token) return prev;
+      const next = { token: prev.token, user: updatedUser };
+      try {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        return next;
+      }
+      return next;
+    });
+    return updatedUser;
+  }, []);
+
   const logout = useCallback(() => {
     logoutRequest();
     clearSession();
@@ -93,9 +114,10 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(session?.token && session?.user),
       login,
       register,
+      updateProfile,
       logout,
     }),
-    [session, login, register, logout]
+    [session, login, register, updateProfile, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

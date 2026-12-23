@@ -119,3 +119,22 @@
   - Added `getMeRequest` in `client/src/services/api.js` and session hydration/validation (`GET /api/auth/me`) in `client/src/context/AuthContext.jsx`.
   - Verified `client` Vite production build (`vite build`) and executed an end-to-end auth test against MongoDB Atlas (`register` -> DB persistence check -> email login -> phone login -> `GET /api/auth/me` -> CORS `http://localhost:5173` -> `401` invalid password -> `409` duplicate email).
 - **Next Suggested Action:** Start `server` and `client` dev servers to test Login/Sign Up interactively in the browser, or wire the remaining `client/src/services/api.js` endpoints (`/budgets/current`, `/invoices/:id/decision`) to match the new backend routes.
+
+### Entry #6 — 2026-12-23
+- **Prompt Summary:** Update frontend forms to add payment-relevant fields, and update `docs/AI_CONTEXT.md` to reflect RazorpayX Test Mode with dummy payee and supplier details.
+- **Operations Performed:**
+  - Updated `docs/AI_CONTEXT.md` (Sections 1, 4, 9) to document RazorpayX Test Mode / mock payment execution with dummy payee and supplier details and current implementation status.
+  - Updated `client/src/services/api.js` & `client/src/context/AppDataContext.jsx` to align with backend routes and integer-paise conversions (`/api/suppliers`, `/api/suppliers/:id/bank-details/:historyId/review`, `/api/purchase-orders`, `/api/invoices`, `/api/invoices/:id/decision`, `/api/budgets/current`, `/api/payments`, `/api/payments/:id/{approve,reject,cancel}`).
+  - Updated `client/src/pages/SignupPage.jsx` with optional initial weekly budget cap (`weeklyBudget`).
+  - Updated `client/src/components/MasterDataDrawer.jsx` with required supplier `email`, `phone`, `accountHolderName`, `bankName`, `accountNumber`, `ifscCode`, optional `upiId`, `markVerified` toggle, inline pending bank-detail verification actions, and `supplierId`-linked Purchase Order form.
+  - Updated `client/src/pages/InvoicesPage.jsx`, `client/src/pages/UploadInvoicePage.jsx`, and `client/src/pages/DashboardPage.jsx` with a full `New Invoice & Payment Check` form (supplier, optional PO, invoice/due dates, line items, optional invoice bank-details diff check, `autoApproveIfValid`), mismatch override checkbox, `Payment Queue (RazorpayX Test Payee Snapshot)` controls, and reserved-budget display.
+- **Next Suggested Action:** Wire the RazorpayX Test Mode payout executor onto `Payment` and `PaymentAttempt` when ready for payout execution testing.
+
+### Entry #7 — 2026-12-23
+- **Prompt Summary:** Allow the Shop Owner to enter and update their own (demo/dummy) bank details in the UI, persist them in MongoDB, execute payouts via the developer's RazorpayX account, and display the Shop Owner's payer details on generated payment slips.
+- **Operations Performed:**
+  - Added `payerBankDetails` to `server/models/User.js` (with `toJSON` account-number masking) and `payerDetails` snapshot to `server/models/Payment.js` (masked via `sanitizePayment` in `server/utils/masking.js`).
+  - Added `PATCH /api/auth/me` (`updateProfileSchema`, `updateMe`) in `server/routes/authRoutes.js` & `server/controllers/authController.js` (preserving existing unmasked `accountNumber` when masked/placeholder submitted) and snapshotted `payerDetails` onto `Payment` in `invoiceController.js` and `paymentController.js`.
+  - Updated `client/src/pages/SignupPage.jsx` with optional `payerBankDetails`, added `OwnerProfileModal.jsx` + header/sidebar triggers in `Layout.jsx`, and updated `ReceiptModal.jsx`, `format.js`, and `InvoicesPage.jsx` to display & download payment slips showing **Paid From (Shop Owner)** and **Paid To (Supplier)**.
+  - Verified end-to-end against MongoDB Atlas (`register`, `PATCH /api/auth/me` account preservation, `Payment` `payerDetails` + `payeeDetails` snapshots) and passed `vite build` + `eslint` with zero errors.
+- **Next Suggested Action:** Wire the RazorpayX Test Mode payout executor (`PaymentAttempt` + `commitBudgetAtomic`) when ready to trigger live test-mode payouts.

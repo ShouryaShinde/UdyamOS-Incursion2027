@@ -41,6 +41,12 @@ function StatusBadge({ decision }) {
   if (decision === 'PAID') {
     return <Pill variant="yellow" size="sm">Paid</Pill>;
   }
+  if (decision === 'APPROVED') {
+    return <Pill variant="yellow" size="sm">Approved</Pill>;
+  }
+  if (decision === 'PROCESSING') {
+    return <Pill variant="white" size="sm">Processing</Pill>;
+  }
   if (decision === 'HELD') {
     return <Pill variant="dark" size="sm">Needs check</Pill>;
   }
@@ -64,7 +70,11 @@ export default function DashboardPage() {
   if (isLoading) return <LoadingState label="Loading your dashboard..." />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
-  const budgetLeft = budget ? Math.max(0, budget.limit - budget.spent) : 0;
+  const budgetLeft = budget
+    ? budget.available !== undefined
+      ? budget.available
+      : Math.max(0, budget.limit - (budget.reserved || 0) - budget.spent)
+    : 0;
   const recentInvoices = invoices.slice(0, 5);
   const lowPreview =
     lowStockItems.length > 0

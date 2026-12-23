@@ -1,5 +1,6 @@
 import mongoose from "mongoose" ;
 import bcrypt from "bcryptjs";
+import { maskAccountNumber } from "../utils/masking.js";
 
 
 //User collection Schema
@@ -49,6 +50,14 @@ const userSchema = new mongoose.Schema(
         isActive: {
             type: Boolean,
             default: true
+        },
+
+        payerBankDetails: {
+            accountHolderName: { type: String, trim: true, default: null },
+            accountNumber: { type: String, trim: true, default: null },
+            ifscCode: { type: String, trim: true, uppercase: true, default: null },
+            bankName: { type: String, trim: true, default: null },
+            upiId: { type: String, trim: true, default: null }
         }
     }, 
     {
@@ -57,6 +66,12 @@ const userSchema = new mongoose.Schema(
         toJSON: {
             transform(_doc, ret) {
                 delete ret.password;
+                if (ret.payerBankDetails?.accountNumber) {
+                    ret.payerBankDetails = {
+                        ...ret.payerBankDetails,
+                        accountNumber: maskAccountNumber(ret.payerBankDetails.accountNumber)
+                    };
+                }
                 return ret;
             }
         }

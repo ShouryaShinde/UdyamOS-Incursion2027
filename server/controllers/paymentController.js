@@ -101,6 +101,14 @@ export const approvePayment = asyncHandler(async (req, res) => {
             bankName: supplier.bankDetails.bankName,
             upiId: supplier.bankDetails.upiId ?? null
         };
+        payment.payerDetails = {
+            shopName: req.user?.shopname || req.user?.businessName || req.user?.name || null,
+            accountHolderName: req.user?.payerBankDetails?.accountHolderName || req.user?.name || null,
+            accountNumber: req.user?.payerBankDetails?.accountNumber || null,
+            ifscCode: req.user?.payerBankDetails?.ifscCode || null,
+            bankName: req.user?.payerBankDetails?.bankName || null,
+            upiId: req.user?.payerBankDetails?.upiId || null
+        };
         payment.bankDetailsVersion = bankCheck.bankDetailsVersion;
         payment.approvalStatus = "approved";
         payment.approvedAt = new Date();

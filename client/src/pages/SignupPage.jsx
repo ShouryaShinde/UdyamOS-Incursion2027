@@ -8,6 +8,7 @@ import Input from '../components/ui/Input';
 import Pill from '../components/ui/Pill';
 import { ShopkeeperHeroSvg } from '../components/ui/ShopIllustrations';
 import { useAuth } from '../context/AuthContext';
+import { updateBudget } from '../services/api';
 
 export default function SignupPage() {
   const { isAuthenticated, register } = useAuth();
@@ -18,6 +19,7 @@ export default function SignupPage() {
     shopname: '',
     email: '',
     phone: '',
+    weeklyBudget: '',
     password: '',
     confirmPassword: '',
     businessAddress: {
@@ -26,9 +28,17 @@ export default function SignupPage() {
       state: '',
       pincode: '',
     },
+    payerBankDetails: {
+      accountHolderName: '',
+      bankName: '',
+      accountNumber: '',
+      ifscCode: '',
+      upiId: '',
+    },
   });
 
   const [showAddress, setShowAddress] = useState(false);
+  const [showPayerBank, setShowPayerBank] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -56,6 +66,13 @@ export default function SignupPage() {
     if (fieldErrors[errKey]) {
       setFieldErrors((prev) => ({ ...prev, [errKey]: '' }));
     }
+  };
+
+  const updatePayerBank = (key, value) => {
+    setForm((prev) => ({
+      ...prev,
+      payerBankDetails: { ...prev.payerBankDetails, [key]: value },
+    }));
   };
 
   const validate = () => {
@@ -93,6 +110,10 @@ export default function SignupPage() {
     if (pin && !/^\d{6}$/.test(pin)) {
       errors['businessAddress.pincode'] = 'Enter a valid 6-digit pincode.';
     }
+    const budgetVal = form.weeklyBudget.trim();
+    if (budgetVal && (!Number.isFinite(Number(budgetVal)) || Number(budgetVal) <= 0)) {
+      errors.weeklyBudget = 'Enter a valid positive weekly budget amount.';
+    }
     return errors;
   };
 
@@ -109,6 +130,11 @@ export default function SignupPage() {
         .map(([k, v]) => [k, v.trim()])
         .filter(([, v]) => v.length > 0)
     );
+    const cleanPayerBank = Object.fromEntries(
+      Object.entries(form.payerBankDetails)
+        .map(([k, v]) => [k, k === 'ifscCode' ? v.trim().toUpperCase() : v.trim()])
+        .filter(([, v]) => v.length > 0)
+    );
 
     setIsSubmitting(true);
     try {
@@ -119,7 +145,15 @@ export default function SignupPage() {
         phone: form.phone.trim() || undefined,
         password: form.password,
         ...(Object.keys(cleanAddress).length > 0 ? { businessAddress: cleanAddress } : {}),
+        ...(Object.keys(cleanPayerBank).length > 0 ? { payerBankDetails: cleanPayerBank } : {}),
       });
+      if (form.weeklyBudget.trim()) {
+        try {
+          await updateBudget(Number(form.weeklyBudget));
+        } catch {
+          // Budget can also be configured later on the Invoices page
+        }
+      }
       navigate('/dashboard', { replace: true });
     } catch (err) {
       if (err?.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
@@ -219,6 +253,18 @@ export default function SignupPage() {
                 value={form.phone}
                 onChange={(e) => updateField('phone', e.target.value)}
                 error={fieldErrors.phone}
+              />
+
+              <Input
+                id="signup-weekly-budget"
+                type="number"
+                min="1"
+                step="100"
+                label="Weekly payment budget cap in ₹ (optional)"
+                placeholder="e.g. 50000"
+                value={form.weeklyBudget}
+                onChange={(e) => updateField('weeklyBudget', e.target.value)}
+                error={fieldErrors.weeklyBudget}
               />
 
               <Input
@@ -323,6 +369,72 @@ export default function SignupPage() {
                       onChange={(e) => updateAddress('pincode', e.target.value)}
                       error={fieldErrors['businessAddress.pincode']}
                     />
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-[#E4E4DF] bg-white">
+                <button
+                  type="button"
+                  onClick={() => setShowPayerBank((prev) => !prev)}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-between px-3.5 text-sm font-bold text-[#111111]"
+                >
+                  <span>Shop bank details for payment slips (optional demo)</span>
+                  {showPayerBank ? (
+                    <ChevronUp className="h-4 w-4 text-[#666666]" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-[#666666]" />
+                  )}
+                </button>
+                {showPayerBank && (
+                  <div className="space-y-3 border-t border-[#E4E4DF] p-3.5">
+                    <p className="text-xs text-[#666666]">
+                      Dummy/demo payer details shown on generated payment slips (actual payouts execute via RazorpayX Test Mode).
+                    </p>
+                    <Input
+                      id="signup-payer-holder"
+                      type="text"
+                      label="Account holder name"
+                      placeholder="e.g. Sharma Kirana"
+                      value={form.payerBankDetails.accountHolderName}
+                      onChange={(e) => updatePayerBank('accountHolderName', e.target.value)}
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input
+                        id="signup-payer-bank"
+                        type="text"
+                        label="Bank name"
+                        placeholder="Mock Bank"
+                        value={form.payerBankDetails.bankName}
+                        onChange={(e) => updatePayerBank('bankName', e.target.value)}
+                      />
+                      <Input
+                        id="signup-payer-ifsc"
+                        type="text"
+                        label="IFSC code"
+                        placeholder="MOCK0001234"
+                        value={form.payerBankDetails.ifscCode}
+                        onChange={(e) => updatePayerBank('ifscCode', e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input
+                        id="signup-payer-account"
+                        type="text"
+                        label="Account number"
+                        placeholder="Dummy account #"
+                        value={form.payerBankDetails.accountNumber}
+                        onChange={(e) => updatePayerBank('accountNumber', e.target.value)}
+                      />
+                      <Input
+                        id="signup-payer-upi"
+                        type="text"
+                        label="UPI ID (optional)"
+                        placeholder="shop@mockupi"
+                        value={form.payerBankDetails.upiId}
+                        onChange={(e) => updatePayerBank('upiId', e.target.value)}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
