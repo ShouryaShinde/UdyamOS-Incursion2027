@@ -14,9 +14,25 @@ import { errorHandler, notFoundHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
+const allowedOrigins = new Set(
+    (process.env.CLIENT_URL || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+);
+if (process.env.NODE_ENV !== "production") {
+    allowedOrigins.add("http://localhost:5173");
+    allowedOrigins.add("http://127.0.0.1:5173");
+}
+
 // Middleware
 app.use(cors({
-    origin: process.env.CLIENT_URL,
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.has(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error(`CORS origin not allowed: ${origin}`));
+    },
     credentials: true
 }));
 app.use(cookieParser());

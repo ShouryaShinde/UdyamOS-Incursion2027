@@ -23,10 +23,16 @@ const registerSchema = z.object({
         .optional()
 });
 
-const loginSchema = z.object({
-    email: z.string().trim().email("Valid email is required").toLowerCase(),
-    password: z.string().min(1, "Password is required")
-});
+const loginSchema = z
+    .object({
+        email: z.string().trim().email("Valid email is required").toLowerCase().optional(),
+        phone: z.string().trim().min(10, "Valid mobile number is required").optional(),
+        password: z.string().min(1, "Password is required")
+    })
+    .refine((data) => Boolean(data.email || data.phone), {
+        message: "Email or mobile number is required",
+        path: ["email"]
+    });
 
 router.post("/register", validateBody(registerSchema), register);
 router.post("/login", validateBody(loginSchema), login);
