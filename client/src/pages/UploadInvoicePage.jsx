@@ -11,13 +11,14 @@ import {
   Package,
   AlertCircle,
   LayoutDashboard,
+  Copy,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Pill from '../components/ui/Pill';
 import Button from '../components/ui/Button';
 import IconCircle from '../components/ui/IconCircle';
 import { LoadingState } from '../components/ui/StateViews';
-import { uploadInvoice } from '../services/api';
+import { extractInvoiceOCR, uploadInvoice } from '../services/api';
 import { useAppData } from '../context/AppDataContext';
 import { formatINR } from '../utils/format';
 
@@ -47,6 +48,8 @@ export default function UploadInvoicePage() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [ocrResult, setOcrResult] = useState(null);
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
   const [draft, setDraft] = useState(null);
   const [lines, setLines] = useState([]);
   const [stockChanges, setStockChanges] = useState([]);
@@ -67,6 +70,8 @@ export default function UploadInvoicePage() {
     setPreviewUrl(null);
     setUploadedFile(null);
     setUploadedFileName('');
+    setOcrResult(null);
+    setCopiedTranscript(false);
     setDraft(null);
     setLines([]);
     setStockChanges([]);
@@ -80,6 +85,8 @@ export default function UploadInvoicePage() {
 
   const runExtraction = async ({ file, text }) => {
     setErrorMsg('');
+    setOcrResult(null);
+    setCopiedTranscript(false);
     setIsReading(true);
     setStep(2);
 
@@ -94,15 +101,19 @@ export default function UploadInvoicePage() {
     }
 
     try {
-      const res = await uploadInvoice({ file, text });
+      if (file) {
+        const res = await extractInvoiceOCR(file);
+        setOcrResult(res);
+        setUploadedFile({ originalName: res.filename || file.name });
+        setDraft(null);
+        setLines([]);
+        setStep(4);
+        return;
+      }
+
+      const res = await uploadInvoice({ text });
       if (res.file) {
         setUploadedFile(res.file);
-        if (res.file.url && file) {
-          setPreviewUrl((prev) => {
-            revokePreview(prev);
-            return res.file.url;
-          });
-        }
       }
       if (res.draft && Array.isArray(res.draft.items) && res.draft.items.length > 0) {
         setDraft(res.draft);
@@ -350,7 +361,7 @@ export default function UploadInvoicePage() {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,.pdf,image/*"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                 onChange={(e) => {
                   handleFilePick(e.target.files?.[0]);
                   e.target.value = '';
@@ -360,7 +371,7 @@ export default function UploadInvoicePage() {
               <input
                 ref={cameraRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 capture="environment"
                 onChange={(e) => {
                   handleFilePick(e.target.files?.[0]);
@@ -371,10 +382,10 @@ export default function UploadInvoicePage() {
 
               <IconCircle icon={UploadCloud} size="lg" />
               <h2 className="mt-4 text-xl font-black text-[#111111]">
-                Drop your bill photo or PDF here
+                Drop your bill photo here
               </h2>
               <p className="mt-1 text-sm text-[#666666]">
-                Supports JPG, PNG, WEBP, or PDF up to 10 MB
+                Supports JPG, JPEG, PNG, or WEBP up to 10 MB
               </p>
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -677,16 +688,24 @@ export default function UploadInvoicePage() {
           <div className="mx-auto max-w-2xl text-center">
             <IconCircle icon={Check} size="lg" className="mx-auto" />
             <div className="mx-auto mt-4 w-fit rounded-xl bg-[#FFF4C2] px-4 py-1.5 text-sm font-bold text-[#111111]">
-              {stockChanges.length > 0 ? 'Stock updated.' : 'Invoice uploaded.'}
+              {stockChanges.length > 0
+                ? 'Stock updated.'
+                : ocrResult
+                ? 'OCR extraction complete.'
+                : 'Invoice uploaded.'}
             </div>
             <h2 className="mt-3 text-3xl font-black text-[#111111]">
               {stockChanges.length > 0
                 ? 'All set! Your inventory is up to date.'
+                : ocrResult
+                ? 'Extracted text from your invoice'
                 : 'Your bill has been saved.'}
             </h2>
             <p className="mt-1.5 text-sm text-[#666666]">
               {stockChanges.length > 0
                 ? `Invoice ${draft?.invoiceNumber || ''} was saved and your stock counts were updated safely.`
+                : ocrResult
+                ? `${ocrResult.filename} was processed using the ${ocrResult.modelMode} OCR engine.`
                 : uploadedFile?.originalName
                 ? `${uploadedFile.originalName} is saved safely. Extracted items will appear once processed.`
                 : 'Your invoice details were submitted.'}
@@ -699,6 +718,46 @@ export default function UploadInvoicePage() {
                   alt="Uploaded bill"
                   className="max-h-56 w-full rounded-xl object-contain"
                 />
+              </div>
+            )}
+
+            {ocrResult && (
+              <div className="mt-6 rounded-2xl border border-[#E4E4DF] bg-white p-4 text-left">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4DF] pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black text-[#111111]">OCR Transcript</span>
+                    <Pill variant="yellow" size="sm">
+                      {ocrResult.modelMode}
+                    </Pill>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      if (!ocrResult.transcript) return;
+                      try {
+                        await navigator.clipboard.writeText(ocrResult.transcript);
+                        setCopiedTranscript(true);
+                        setTimeout(() => setCopiedTranscript(false), 2000);
+                      } catch {
+                        // ignore clipboard permission errors
+                      }
+                    }}
+                    disabled={!ocrResult.transcript}
+                  >
+                    <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+                    {copiedTranscript ? 'Copied' : 'Copy text'}
+                  </Button>
+                </div>
+                {ocrResult.transcript ? (
+                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F5F6F1] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+                    {ocrResult.transcript}
+                  </pre>
+                ) : (
+                  <p className="rounded-xl bg-[#F5F6F1] p-4 text-sm text-[#666666]">
+                    No text was detected in this image. Try uploading a clearer photo.
+                  </p>
+                )}
               </div>
             )}
 

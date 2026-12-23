@@ -47,7 +47,7 @@
   3. Fixed `server/models/Invoice.js`: renamed `matchSatus` to `matchStatus`, added `fileHash` + non-unique lookup index, added `"failed"` to `paymentStatus` enum, added `dueDate >= invoiceDate` validation, trimmed `invoiceNumber`, and added `{ shopOwnerId: 1, createdAt: -1 }` index.
   4. Added minor schema polish & query indexes to `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`.
 - **Remaining Open Integration Item:**
-  - `server/routes/ocrRoutes.js` has Multer middleware (`uploadMiddleware.js`) commented out; untouched for now per user instruction.
+  - Structured LLM extraction JSON -> `Invoice` creation and RazorpayX Test Mode payout execution remain to be wired. (`server/routes/ocrRoutes.js` now uses `uploadMiddleware.js` + `requireAuth`.)
 
 ---
 
@@ -137,4 +137,14 @@
   - Added `PATCH /api/auth/me` (`updateProfileSchema`, `updateMe`) in `server/routes/authRoutes.js` & `server/controllers/authController.js` (preserving existing unmasked `accountNumber` when masked/placeholder submitted) and snapshotted `payerDetails` onto `Payment` in `invoiceController.js` and `paymentController.js`.
   - Updated `client/src/pages/SignupPage.jsx` with optional `payerBankDetails`, added `OwnerProfileModal.jsx` + header/sidebar triggers in `Layout.jsx`, and updated `ReceiptModal.jsx`, `format.js`, and `InvoicesPage.jsx` to display & download payment slips showing **Paid From (Shop Owner)** and **Paid To (Supplier)**.
   - Verified end-to-end against MongoDB Atlas (`register`, `PATCH /api/auth/me` account preservation, `Payment` `payerDetails` + `payeeDetails` snapshots) and passed `vite build` + `eslint` with zero errors.
-- **Next Suggested Action:** Wire the RazorpayX Test Mode payout executor (`PaymentAttempt` + `commitBudgetAtomic`) when ready to trigger live test-mode payouts.
+### Entry #8 — 2026-12-23
+- **Prompt Summary:** Wire the frontend Invoice Upload page to the backend OCR pipeline using Multer so uploaded invoice images are received by the backend and forwarded to the OCR model (S3 out of scope).
+- **Operations Performed:**
+  - Created `server/middleware/uploadMiddleware.js` using `multer` disk storage (`os.tmpdir()/udyamos-ocr-uploads`, UUID filenames), validating allowed image MIME types & extensions (`image/jpeg`, `image/png`, `image/webp`; `.jpg`, `.jpeg`, `.png`, `.webp`) and enforcing a 10 MB file size limit with `AppError` errors.
+  - Updated `server/middleware/errorMiddleware.js` to return clean `413` / `400` responses for `MulterError`.
+  - Updated `server/controllers/ocrController.js` to use `asyncHandler` / `AppError` and clean up temporary uploaded files in a `finally` block.
+  - Updated `server/routes/ocrRoutes.js` to enforce `requireAuth` and attach `upload.single("invoice")` on `POST /api/ocr/extract` (no changes to `server/ocr-engine/main.py` or `server/services/ocrService.js`).
+  - Added `extractInvoiceOCR(file)` in `client/src/services/api.js` sending `FormData` (`invoice` field) to `/api/ocr/extract` without manually setting `Content-Type`.
+  - Updated `client/src/pages/UploadInvoicePage.jsx` to call `extractInvoiceOCR` on image upload, display loading/error states, and render the extracted OCR transcript (`modelMode`, `filename`, copy-to-clipboard button, image preview).
+  - Verified `client` `vite build` passes cleanly, unauthenticated `POST /api/ocr/extract` returns `401`, Multer accepts valid PNGs and rejects invalid PDFs (`400`) and oversized files (`413`), and `ocrService.extractInvoiceText` forwards `multipart/form-data` properly to `OCR_API_URL`.
+- **Next Suggested Action:** Run the FastAPI OCR service (`server/ocr-engine/main.py`), upload a real synthetic invoice image from `UploadInvoicePage.jsx`, and plug in structured LLM extraction JSON when ready.

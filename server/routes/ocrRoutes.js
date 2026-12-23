@@ -1,12 +1,12 @@
 import express from "express";
 import { handleInvoiceOCR } from "../controllers/ocrController.js";
-// import upload from "../middleware/uploadMiddleware.js"; // <-- plug in teammate's Multer middleware here
+import { requireAuth } from "../middleware/authMiddleware.js";
+import upload from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
+router.use(requireAuth);
 
 // POST /api/ocr/extract
-// Once Multer is ready, uncomment the middleware line:
-// router.post("/extract", upload.single("invoice"), handleInvoiceOCR);
-router.post("/extract", handleInvoiceOCR);
+router.post("/extract", upload.single("invoice"), handleInvoiceOCR);
 
 export default router;
