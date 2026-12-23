@@ -1,32 +1,30 @@
+import fs from "fs/promises";
 import { extractInvoiceText } from "../services/ocrService.js";
+import { AppError } from "../utils/AppError.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 
 /**
  * POST /api/ocr/extract
- * Expects Multer middleware to run first and attach `req.file`.
+ * Expects auth + Multer middleware to run first and attach `req.file`.
  */
-export async function handleInvoiceOCR(req, res) {
-  try {
+export const handleInvoiceOCR = asyncHandler(async (req, res) => {
     if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "No invoice image uploaded. Please attach a file.",
-      });
+        throw new AppError(400, "No invoice image uploaded. Please attach an image file under the 'invoice' field.");
     }
 
-    const { transcript, modelMode } = await extractInvoiceText(req.file.path);
+    const tempPath = req.file.path;
+    try {
+        const { transcript, modelMode } = await extractInvoiceText(tempPath);
 
-    return res.status(200).json({
-      success: true,
-      filename: req.file.originalname,
-      modelMode,
-      transcript,
-    });
-  } catch (error) {
-    console.error("OCR Controller Error:", error.message);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to extract text from invoice image.",
-      error: error.message,
-    });
-  }
-}
+        return res.status(200).json({
+            success: true,
+            filename: req.file.originalname,
+            modelMode,
+            transcript
+        });
+    } finally {
+        if (tempPath) {
+            await fs.unlink(tempPath).catch(() => {});
+        }
+    }
+});

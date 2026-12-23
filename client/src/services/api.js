@@ -586,6 +586,28 @@ export async function getSalesSummary() {
   }
 }
 
+export async function extractInvoiceOCR(file) {
+  try {
+    const formData = new FormData();
+    formData.append('invoice', file);
+
+    // Do not set Content-Type manually so Axios/browser attaches the multipart boundary.
+    const res = await apiClient.post('/ocr/extract', formData, {
+      timeout: 120000,
+    });
+
+    return {
+      success: Boolean(res.data?.success),
+      filename: res.data?.filename || file?.name || '',
+      modelMode: res.data?.modelMode || 'unknown',
+      transcript: typeof res.data?.transcript === 'string' ? res.data.transcript : '',
+    };
+  } catch (err) {
+    logApiError('POST /ocr/extract', err);
+    throw extractApiError(err, 'Failed to extract text from the invoice image.');
+  }
+}
+
 export async function uploadInvoice({ file, text }) {
   try {
     const formData = new FormData();
