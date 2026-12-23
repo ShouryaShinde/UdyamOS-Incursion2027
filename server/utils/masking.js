@@ -41,7 +41,7 @@ export const sanitizeSupplier = (supplierDoc) => {
 };
 
 /**
- * Returns a plain payment object with payeeDetails.accountNumber masked.
+ * Returns a plain payment object with payeeDetails and payerDetails accountNumbers masked.
  */
 export const sanitizePayment = (paymentDoc) => {
     if (!paymentDoc) return null;
@@ -53,6 +53,13 @@ export const sanitizePayment = (paymentDoc) => {
         obj.payeeDetails = {
             ...obj.payeeDetails,
             accountNumber: maskAccountNumber(obj.payeeDetails.accountNumber)
+        };
+    }
+
+    if (obj.payerDetails?.accountNumber) {
+        obj.payerDetails = {
+            ...obj.payerDetails,
+            accountNumber: maskAccountNumber(obj.payerDetails.accountNumber)
         };
     }
 

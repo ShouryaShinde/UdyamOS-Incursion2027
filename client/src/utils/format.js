@@ -140,26 +140,41 @@ export function downloadSummaryReport(invoices, budget, reserved) {
   URL.revokeObjectURL(url);
 }
 
-export function downloadReceiptSummary(invoice) {
+export function downloadReceiptSummary(invoice, payerOverride = null) {
   if (!invoice) return;
   const safeName = String(invoice.invoiceNumber || invoice.id || 'payout')
     .toLowerCase()
     .replace(/[^a-z0-9-_]/g, '');
 
+  const payer = invoice.payerDetails || payerOverride || {};
+  const payee = invoice.payeeDetails || {};
+
   const lines = [
-    'UdyamOS — Payment Receipt',
+    'UdyamOS — Payment Slip',
     '================================================',
-    `Status            : ${invoice.decision}`,
-    `Receipt / Test ID : ${invoice.razorpayPayoutId || 'N/A'}`,
-    `Date & Time       : ${formatDateTime(invoice.timestamp || invoice.createdAt)}`,
+    `Status            : ${invoice.paymentStatus || invoice.decision || 'N/A'}`,
+    `Payment Mode      : RazorpayX Test Mode (${invoice.paymentMode || 'mock'})`,
+    `Receipt / Test ID : ${invoice.razorpayPayoutId || invoice.id || 'N/A'}`,
+    `Date & Time       : ${formatDateTime(invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt)}`,
+    '------------------------------------------------',
+    'PAID FROM (SHOP OWNER):',
+    `Shop / Business   : ${payer.shopName || 'N/A'}`,
+    `Account Holder    : ${payer.accountHolderName || 'N/A'}`,
+    `Bank              : ${payer.bankName || 'N/A'}`,
+    `Account Number    : ${maskAccount(payer.accountNumber)}`,
+    `IFSC Code         : ${payer.ifscCode || 'N/A'}`,
+    `UPI ID            : ${payer.upiId || 'N/A'}`,
+    '------------------------------------------------',
+    'PAID TO (SUPPLIER):',
     `Supplier          : ${invoice.supplierName || 'N/A'}`,
+    `Account Holder    : ${payee.accountHolderName || invoice.supplierName || 'N/A'}`,
     `GSTIN             : ${invoice.gstin || 'N/A'}`,
     `Invoice Number    : ${invoice.invoiceNumber || 'N/A'}`,
     `PO Reference      : ${invoice.poNumber || 'N/A'}`,
     `Amount            : ${formatINR(invoice.amount)}`,
-    `Beneficiary Bank  : ${invoice.bankName || 'N/A'}`,
-    `Account Number    : ${maskAccount(invoice.bankAccount)}`,
-    `IFSC Code         : ${invoice.ifsc || 'N/A'}`,
+    `Beneficiary Bank  : ${payee.bankName || invoice.bankName || 'N/A'}`,
+    `Account Number    : ${maskAccount(payee.accountNumber || invoice.bankAccount)}`,
+    `IFSC Code         : ${payee.ifscCode || invoice.ifsc || 'N/A'}`,
     `Decision Reason   : ${invoice.reason?.en || invoice.plainReason || ''}`,
     '================================================',
     'UdyamOS — Your Business, Simplified.',
@@ -169,7 +184,7 @@ export function downloadReceiptSummary(invoice) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `receipt-${safeName}.txt`;
+  anchor.download = `payment-slip-${safeName}.txt`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

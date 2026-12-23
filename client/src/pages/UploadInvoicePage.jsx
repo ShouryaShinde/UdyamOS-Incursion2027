@@ -30,7 +30,7 @@ const STEPS = [
 
 export default function UploadInvoicePage() {
   const navigate = useNavigate();
-  const { stock, confirmInvoice } = useAppData();
+  const { stock, suppliers, purchaseOrders, confirmInvoice, submitInvoice } = useAppData();
 
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
@@ -51,6 +51,12 @@ export default function UploadInvoicePage() {
   const [lines, setLines] = useState([]);
   const [stockChanges, setStockChanges] = useState([]);
   const [choosingLineId, setChoosingLineId] = useState(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [selectedPoId, setSelectedPoId] = useState('');
+  const [dueDate, setDueDate] = useState(() =>
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+  const [isSubmittingPaymentCheck, setIsSubmittingPaymentCheck] = useState(false);
 
   const revokePreview = (url) => {
     if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
@@ -67,6 +73,8 @@ export default function UploadInvoicePage() {
     setErrorMsg('');
     setPasteText('');
     setChoosingLineId(null);
+    setSelectedSupplierId('');
+    setSelectedPoId('');
     setStep(1);
   };
 
@@ -192,6 +200,42 @@ export default function UploadInvoicePage() {
       setErrorMsg('Something went wrong. Please try again.');
     } finally {
       setIsConfirming(false);
+    }
+  };
+
+  const handleSubmitForPaymentVerification = async () => {
+    if (!selectedSupplierId) {
+      setErrorMsg('Please select a supplier before submitting for payment verification.');
+      return;
+    }
+    const activeLines = lines
+      .filter((l) => !l.skipped && Number(l.qty) > 0)
+      .map((l) => ({
+        productName: l.suggestedName || l.rawName,
+        quantity: Number(l.qty),
+        unitPrice: Number(l.unitPrice) || 0,
+      }));
+    if (activeLines.length === 0) {
+      setErrorMsg('At least one active line item is required.');
+      return;
+    }
+    setErrorMsg('');
+    setIsSubmittingPaymentCheck(true);
+    try {
+      await submitInvoice({
+        invoiceNumber: draft?.invoiceNumber || `INV-${Date.now()}`,
+        supplierId: selectedSupplierId,
+        purchaseOrderId: selectedPoId || null,
+        invoiceDate: draft?.invoiceDate || new Date().toISOString().slice(0, 10),
+        dueDate,
+        items: activeLines,
+        invoiceImageUrl: uploadedFile?.url || null,
+      });
+      navigate('/invoices');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not submit invoice for payment verification.');
+    } finally {
+      setIsSubmittingPaymentCheck(false);
     }
   };
 
@@ -398,6 +442,62 @@ export default function UploadInvoicePage() {
               </div>
             </div>
 
+            <div className="mt-4 space-y-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-4 text-xs">
+              <p className="font-black uppercase tracking-wider text-[#666666]">
+                Payment Verification Details
+              </p>
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">Supplier *</label>
+                <select
+                  value={selectedSupplierId}
+                  onChange={(e) => {
+                    setSelectedSupplierId(e.target.value);
+                    setSelectedPoId('');
+                  }}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">Select verified supplier...</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.isVerified ? 'Verified' : 'Unverified'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">
+                  Purchase Order (optional)
+                </label>
+                <select
+                  value={selectedPoId}
+                  onChange={(e) => setSelectedPoId(e.target.value)}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">No PO linked</option>
+                  {purchaseOrders
+                    .filter(
+                      (po) =>
+                        !selectedSupplierId ||
+                        String(po.supplierIdValue) === String(selectedSupplierId)
+                    )
+                    .map((po) => (
+                      <option key={po.id} value={po.id}>
+                        {po.poNumber} ({formatINR(po.totalAmount)})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+            </div>
+
             {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
               <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E4DF] bg-white p-2">
                 <img
@@ -547,15 +647,25 @@ export default function UploadInvoicePage() {
                     ? `Confirm ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'item' : 'items'} to continue.`
                     : 'Everything looks good. Ready to update stock.'}
                 </p>
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={unresolvedCount > 0 || isConfirming}
-                  onClick={handleFinalConfirm}
-                >
-                  {isConfirming ? 'Updating stock...' : 'Confirm & update stock'}
-                  <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    disabled={unresolvedCount > 0 || isSubmittingPaymentCheck || !selectedSupplierId}
+                    onClick={handleSubmitForPaymentVerification}
+                  >
+                    {isSubmittingPaymentCheck ? 'Verifying...' : 'Save for Payment Verification'}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={unresolvedCount > 0 || isConfirming}
+                    onClick={handleFinalConfirm}
+                  >
+                    {isConfirming ? 'Updating stock...' : 'Confirm & update stock'}
+                    <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+                  </Button>
+                </div>
               </div>
             </Card>
           </div>

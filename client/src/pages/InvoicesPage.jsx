@@ -12,6 +12,8 @@ import {
   Wallet,
   ReceiptText,
   ListChecks,
+  Plus,
+  CreditCard,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Pill from '../components/ui/Pill';
@@ -32,15 +34,40 @@ import {
 
 function StatusBadge({ decision }) {
   if (decision === 'PAID') return <Pill variant="yellow" size="sm">Paid</Pill>;
+  if (decision === 'APPROVED') return <Pill variant="yellow" size="sm">Approved</Pill>;
+  if (decision === 'PROCESSING') return <Pill variant="white" size="sm">Processing</Pill>;
   if (decision === 'HELD') return <Pill variant="dark" size="sm">Needs check</Pill>;
   return <Pill variant="muted" size="sm">Stopped</Pill>;
 }
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const plusDaysStr = (days) =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const EMPTY_INVOICE_FORM = () => ({
+  invoiceNumber: '',
+  supplierId: '',
+  purchaseOrderId: '',
+  invoiceDate: todayStr(),
+  dueDate: plusDaysStr(7),
+  items: [{ productName: '', quantity: '1', unitPrice: '' }],
+  includeExtractedBank: false,
+  extractedBankDetails: {
+    accountHolderName: '',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
+  },
+  autoApproveIfValid: false,
+});
 
 export default function InvoicesPage() {
   const navigate = useNavigate();
   const {
     invoices,
     pendingInvoices,
+    payments,
     budget,
     suppliers,
     purchaseOrders,
@@ -48,9 +75,12 @@ export default function InvoicesPage() {
     isLoading,
     error,
     refreshAll,
+    submitInvoice,
     decideInvoice,
+    handlePaymentAction,
     saveBudgetLimit,
     saveSupplier,
+    reviewBankChange,
     savePo,
   } = useAppData();
 
@@ -62,9 +92,18 @@ export default function InvoicesPage() {
   const [budgetDraft, setBudgetDraft] = useState(null);
   const [isSavingBudget, setIsSavingBudget] = useState(false);
 
+  const [showCreateInvoice, setShowCreateInvoice] = useState(false);
+  const [invForm, setInvForm] = useState(EMPTY_INVOICE_FORM);
+  const [invFormError, setInvFormError] = useState('');
+  const [isSubmittingInvoice, setIsSubmittingInvoice] = useState(false);
+  const [overrideMap, setOverrideMap] = useState({});
+
   const reservedAmount = useMemo(
-    () => pendingInvoices.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0),
-    [pendingInvoices]
+    () =>
+      budget?.reserved !== undefined
+        ? budget.reserved
+        : pendingInvoices.reduce((sum, inv) => sum + (Number(inv.amount) || 0), 0),
+    [budget, pendingInvoices]
   );
 
   const filtered = useMemo(() => {
@@ -80,12 +119,27 @@ export default function InvoicesPage() {
     });
   }, [invoices, filter, query]);
 
+  const supplierPos = useMemo(
+    () =>
+      purchaseOrders.filter(
+        (po) => !invForm.supplierId || String(po.supplierIdValue) === String(invForm.supplierId)
+      ),
+    [purchaseOrders, invForm.supplierId]
+  );
+
   if (isLoading) return <LoadingState label="Loading your invoices..." />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
   const inputLimit = budgetDraft ?? (budget ? String(budget.limit) : '');
-  const remaining = budget ? Math.max(0, budget.limit - budget.spent) : 0;
-  const spentPct = budget && budget.limit > 0 ? Math.min(100, (budget.spent / budget.limit) * 100) : 0;
+  const remaining = budget
+    ? budget.available !== undefined
+      ? budget.available
+      : Math.max(0, budget.limit - (budget.reserved || 0) - budget.spent)
+    : 0;
+  const committedPct =
+    budget && budget.limit > 0
+      ? Math.min(100, (((budget.spent || 0) + (budget.reserved || 0)) / budget.limit) * 100)
+      : 0;
 
   const handleBudgetSubmit = async (e) => {
     e.preventDefault();
@@ -100,22 +154,91 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleCreateInvoiceSubmit = async (e) => {
+    e.preventDefault();
+    setInvFormError('');
+
+    const cleanItems = invForm.items
+      .map((it) => ({
+        productName: it.productName.trim(),
+        quantity: Number(it.quantity),
+        unitPrice: Number(it.unitPrice),
+      }))
+      .filter((it) => it.productName && it.quantity > 0 && Number.isFinite(it.unitPrice));
+
+    if (!invForm.invoiceNumber.trim() || !invForm.supplierId || cleanItems.length === 0) {
+      setInvFormError('Invoice number, supplier, and at least one valid line item are required.');
+      return;
+    }
+    if (invForm.dueDate < invForm.invoiceDate) {
+      setInvFormError('Due date cannot be earlier than invoice date.');
+      return;
+    }
+
+    const extractedBank =
+      invForm.includeExtractedBank &&
+      Object.values(invForm.extractedBankDetails).some((v) => String(v || '').trim())
+        ? {
+            accountHolderName: invForm.extractedBankDetails.accountHolderName.trim() || undefined,
+            bankName: invForm.extractedBankDetails.bankName.trim() || undefined,
+            accountNumber: invForm.extractedBankDetails.accountNumber.trim() || undefined,
+            ifscCode: invForm.extractedBankDetails.ifscCode.trim().toUpperCase() || undefined,
+            upiId: invForm.extractedBankDetails.upiId.trim() || null,
+          }
+        : null;
+
+    setIsSubmittingInvoice(true);
+    try {
+      await submitInvoice({
+        invoiceNumber: invForm.invoiceNumber.trim(),
+        supplierId: invForm.supplierId,
+        purchaseOrderId: invForm.purchaseOrderId || null,
+        invoiceDate: invForm.invoiceDate,
+        dueDate: invForm.dueDate,
+        items: cleanItems,
+        extractedBankDetails: extractedBank,
+        autoApproveIfValid: invForm.autoApproveIfValid,
+      });
+      setInvForm(EMPTY_INVOICE_FORM());
+      setShowCreateInvoice(false);
+    } catch (err) {
+      setInvFormError(err?.message || 'Could not submit invoice.');
+    } finally {
+      setIsSubmittingInvoice(false);
+    }
+  };
+
+  const formComputedTotal = invForm.items.reduce(
+    (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+    0
+  );
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <Pill>Invoices</Pill>
+          <Pill>Invoices &amp; Payments</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
             Invoices &amp; approvals
           </h1>
           <p className="mt-1 text-sm text-[#666666] sm:text-base">
-            Review flagged bills, manage your weekly budget, and export records.
+            Submit invoices with dummy payee/RazorpayX details, review flagged bills, and manage weekly budget.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <Button variant="primary" onClick={() => navigate('/upload')}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setInvFormError('');
+              setShowCreateInvoice((prev) => !prev);
+            }}
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.2} />
+            New Invoice
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/upload')}>
             <Camera className="h-4 w-4" strokeWidth={2.2} />
-            Upload Invoice
+            Upload Bill
           </Button>
           <Button
             variant="outline"
@@ -130,6 +253,311 @@ export default function InvoicesPage() {
         </div>
       </div>
 
+      {showCreateInvoice && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-black text-[#111111]">
+                Create Invoice &amp; Run Verification Checks
+              </h2>
+              <p className="text-xs text-[#666666]">
+                Tests duplicate detection, PO line-item matching, supplier bank verification, and budget reservation.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateInvoice(false)}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white"
+              aria-label="Close invoice form"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {invFormError && (
+            <div className="mt-4 rounded-xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]">
+              {invFormError}
+            </div>
+          )}
+
+          <form onSubmit={handleCreateInvoiceSubmit} className="mt-5 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Invoice Number *
+                </label>
+                <input
+                  required
+                  placeholder="e.g. INV-2026-009"
+                  value={invForm.invoiceNumber}
+                  onChange={(e) => setInvForm({ ...invForm, invoiceNumber: e.target.value })}
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Supplier *
+                </label>
+                <select
+                  required
+                  value={invForm.supplierId}
+                  onChange={(e) =>
+                    setInvForm({
+                      ...invForm,
+                      supplierId: e.target.value,
+                      purchaseOrderId: '',
+                    })
+                  }
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">Select supplier</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.isVerified ? 'Verified' : 'Unverified'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Purchase Order (optional)
+                </label>
+                <select
+                  value={invForm.purchaseOrderId}
+                  onChange={(e) => setInvForm({ ...invForm, purchaseOrderId: e.target.value })}
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">No Purchase Order</option>
+                  {supplierPos.map((po) => (
+                    <option key={po.id} value={po.id}>
+                      {po.poNumber} ({formatINR(po.totalAmount)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Invoice Date *
+                </label>
+                <input
+                  required
+                  type="date"
+                  value={invForm.invoiceDate}
+                  onChange={(e) => setInvForm({ ...invForm, invoiceDate: e.target.value })}
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Payment Due Date *
+                </label>
+                <input
+                  required
+                  type="date"
+                  value={invForm.dueDate}
+                  onChange={(e) => setInvForm({ ...invForm, dueDate: e.target.value })}
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-[#666666]">
+                  Line Items
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setInvForm((prev) => ({
+                      ...prev,
+                      items: [...prev.items, { productName: '', quantity: '1', unitPrice: '' }],
+                    }))
+                  }
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add item
+                </Button>
+              </div>
+
+              {invForm.items.map((item, idx) => (
+                <div key={idx} className="grid gap-2 sm:grid-cols-12">
+                  <input
+                    required
+                    placeholder="Product name *"
+                    value={item.productName}
+                    onChange={(e) => {
+                      const next = [...invForm.items];
+                      next[idx] = { ...next[idx], productName: e.target.value };
+                      setInvForm({ ...invForm, items: next });
+                    }}
+                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm sm:col-span-6 focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    required
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    placeholder="Qty *"
+                    value={item.quantity}
+                    onChange={(e) => {
+                      const next = [...invForm.items];
+                      next[idx] = { ...next[idx], quantity: e.target.value };
+                      setInvForm({ ...invForm, items: next });
+                    }}
+                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums sm:col-span-2 focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="Unit price (₹) *"
+                    value={item.unitPrice}
+                    onChange={(e) => {
+                      const next = [...invForm.items];
+                      next[idx] = { ...next[idx], unitPrice: e.target.value };
+                      setInvForm({ ...invForm, items: next });
+                    }}
+                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums sm:col-span-3 focus:border-[#111111] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={invForm.items.length === 1}
+                    onClick={() =>
+                      setInvForm((prev) => ({
+                        ...prev,
+                        items: prev.items.filter((_, i) => i !== idx),
+                      }))
+                    }
+                    className="flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white text-[#666666] hover:text-[#111111] disabled:opacity-40 sm:col-span-1"
+                    aria-label="Remove item"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#111111]">
+                <input
+                  type="checkbox"
+                  checked={invForm.includeExtractedBank}
+                  onChange={(e) =>
+                    setInvForm({ ...invForm, includeExtractedBank: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-[#111111]"
+                />
+                Include payee bank details printed on invoice (tests bank-mismatch check)
+              </label>
+
+              {invForm.includeExtractedBank && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <input
+                    placeholder="Account holder name"
+                    value={invForm.extractedBankDetails.accountHolderName}
+                    onChange={(e) =>
+                      setInvForm({
+                        ...invForm,
+                        extractedBankDetails: {
+                          ...invForm.extractedBankDetails,
+                          accountHolderName: e.target.value,
+                        },
+                      })
+                    }
+                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    placeholder="Bank name"
+                    value={invForm.extractedBankDetails.bankName}
+                    onChange={(e) =>
+                      setInvForm({
+                        ...invForm,
+                        extractedBankDetails: {
+                          ...invForm.extractedBankDetails,
+                          bankName: e.target.value,
+                        },
+                      })
+                    }
+                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    placeholder="Account number"
+                    value={invForm.extractedBankDetails.accountNumber}
+                    onChange={(e) =>
+                      setInvForm({
+                        ...invForm,
+                        extractedBankDetails: {
+                          ...invForm.extractedBankDetails,
+                          accountNumber: e.target.value,
+                        },
+                      })
+                    }
+                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    placeholder="IFSC code"
+                    value={invForm.extractedBankDetails.ifscCode}
+                    onChange={(e) =>
+                      setInvForm({
+                        ...invForm,
+                        extractedBankDetails: {
+                          ...invForm.extractedBankDetails,
+                          ifscCode: e.target.value,
+                        },
+                      })
+                    }
+                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs uppercase focus:border-[#111111] focus:outline-none"
+                  />
+                  <input
+                    placeholder="UPI ID (optional)"
+                    value={invForm.extractedBankDetails.upiId}
+                    onChange={(e) =>
+                      setInvForm({
+                        ...invForm,
+                        extractedBankDetails: {
+                          ...invForm.extractedBankDetails,
+                          upiId: e.target.value,
+                        },
+                      })
+                    }
+                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-[#E4E4DF] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-black text-[#111111] tabular-nums">
+                  Computed Total: {formatINR(formComputedTotal)}
+                </p>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#666666]">
+                  <input
+                    type="checkbox"
+                    checked={invForm.autoApproveIfValid}
+                    onChange={(e) =>
+                      setInvForm({ ...invForm, autoApproveIfValid: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#111111]"
+                  />
+                  Auto-approve &amp; reserve budget if all checks pass
+                </label>
+              </div>
+              <Button type="submit" variant="primary" disabled={isSubmittingInvoice}>
+                {isSubmittingInvoice ? 'Verifying & saving...' : 'Save & Verify Invoice'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       {pendingInvoices.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
@@ -139,6 +567,8 @@ export default function InvoicesPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             {pendingInvoices.map((inv) => {
               const isBank = inv.holdType === 'BANK_MISMATCH';
+              const isMismatched = inv.matchStatus === 'mismatched';
+              const allowOverride = Boolean(overrideMap[inv.id]);
               return (
                 <Card key={inv.id} className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -147,7 +577,7 @@ export default function InvoicesPage() {
                       <div>
                         <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
                         <p className="text-xs text-[#666666]">
-                          {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
+                          {inv.invoiceNumber} · {inv.poNumber || 'No PO'} · {inv.matchStatus || 'pending'}
                         </p>
                       </div>
                     </div>
@@ -183,19 +613,36 @@ export default function InvoicesPage() {
                     </div>
                   )}
 
+                  {isMismatched && (
+                    <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 py-2 text-xs font-bold text-[#111111]">
+                      <input
+                        type="checkbox"
+                        checked={allowOverride}
+                        onChange={(e) =>
+                          setOverrideMap((prev) => ({ ...prev, [inv.id]: e.target.checked }))
+                        }
+                        className="h-4 w-4 accent-[#111111]"
+                      />
+                      Confirm override: approve payment despite PO/price mismatch
+                    </label>
+                  )}
+
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => decideInvoice(inv.id, 'PAID')}
+                      disabled={isMismatched && !allowOverride}
+                      onClick={() =>
+                        decideInvoice(inv.id, 'approve', { confirmOverride: allowOverride })
+                      }
                     >
                       <Check className="h-4 w-4" strokeWidth={2.5} />
-                      Approve
+                      Approve &amp; Reserve Budget
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => decideInvoice(inv.id, 'BLOCKED')}
+                      onClick={() => decideInvoice(inv.id, 'reject')}
                     >
                       <X className="h-4 w-4" strokeWidth={2.5} />
                       Reject
@@ -220,6 +667,83 @@ export default function InvoicesPage() {
         </div>
       )}
 
+      {payments.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black text-[#111111]">
+              Payment Queue (RazorpayX Test Payee Snapshot)
+            </h2>
+            <Pill variant="white" size="sm">{payments.length}</Pill>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {payments.map((pay) => (
+              <Card key={pay.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <IconCircle icon={CreditCard} size="sm" />
+                    <div>
+                      <p className="text-base font-black text-[#111111]">
+                        {pay.supplierName || 'Supplier'}
+                      </p>
+                      <p className="text-xs text-[#666666]">
+                        {pay.invoiceNumber || pay.invoiceId} · Approval: {pay.approvalStatus} · Execution: {pay.paymentStatus}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                    {formatINR(pay.amount)}
+                  </p>
+                </div>
+
+                {pay.payeeDetails && (
+                  <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
+                    <p className="font-bold text-[#111111]">
+                      Payee: {pay.payeeDetails.accountHolderName}
+                    </p>
+                    <p className="text-[#666666]">
+                      {pay.payeeDetails.bankName} · {maskAccount(pay.payeeDetails.accountNumber)} · IFSC{' '}
+                      {pay.payeeDetails.ifscCode}
+                      {pay.payeeDetails.upiId ? ` · UPI ${pay.payeeDetails.upiId}` : ''}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setModalState({ open: true, mode: 'receipt', invoice: pay })
+                    }
+                  >
+                    <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
+                    Payment Slip
+                  </Button>
+                  {pay.approvalStatus === 'pending' && pay.paymentStatus === 'pending' && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handlePaymentAction('approve', pay.id)}
+                    >
+                      Approve Payment
+                    </Button>
+                  )}
+                  {!['processing', 'success', 'unknown', 'cancelled'].includes(pay.paymentStatus) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlePaymentAction('cancel', pay.id)}
+                    >
+                      Cancel &amp; Release Budget
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Card id="budget" className="p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-3">
@@ -228,7 +752,8 @@ export default function InvoicesPage() {
               <h2 className="text-xl font-black text-[#111111]">Weekly budget limit</h2>
               {budget ? (
                 <p className="mt-0.5 text-sm text-[#666666] tabular-nums">
-                  Spent {formatINR(budget.spent)} of {formatINR(budget.limit)} ·{' '}
+                  Spent {formatINR(budget.spent)} · Reserved {formatINR(budget.reserved || 0)} of{' '}
+                  {formatINR(budget.limit)} ·{' '}
                   <span className="font-bold text-[#111111]">
                     {formatINR(remaining)} left
                   </span>
@@ -261,7 +786,7 @@ export default function InvoicesPage() {
           <div className="mt-4 h-3 w-full overflow-hidden rounded-full border border-[#E4E4DF] bg-white">
             <div
               className="h-full rounded-full bg-[#FFC914] transition-all duration-300"
-              style={{ width: `${spentPct}%` }}
+              style={{ width: `${committedPct}%` }}
             />
           </div>
         )}
@@ -295,10 +820,12 @@ export default function InvoicesPage() {
         <Card className="overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-[#E4E4DF] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
-              {['ALL', 'PAID', 'HELD', 'BLOCKED'].map((key) => {
+              {['ALL', 'APPROVED', 'PAID', 'HELD', 'BLOCKED'].map((key) => {
                 const label =
                   key === 'ALL'
                     ? 'All'
+                    : key === 'APPROVED'
+                    ? 'Approved'
                     : key === 'PAID'
                     ? 'Paid'
                     : key === 'HELD'
@@ -343,11 +870,11 @@ export default function InvoicesPage() {
                 title={invoices.length === 0 ? 'No invoices yet' : 'No matching invoices'}
                 description={
                   invoices.length === 0
-                    ? 'Upload your first supplier bill to build your record.'
+                    ? 'Create or upload your first supplier bill to build your record.'
                     : 'Try another search word or filter.'
                 }
-                actionLabel={invoices.length === 0 ? 'Upload Invoice' : undefined}
-                onAction={invoices.length === 0 ? () => navigate('/upload') : undefined}
+                actionLabel={invoices.length === 0 ? 'New Invoice' : undefined}
+                onAction={invoices.length === 0 ? () => setShowCreateInvoice(true) : undefined}
               />
             </div>
           ) : (
@@ -388,16 +915,24 @@ export default function InvoicesPage() {
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-right">
                           <div className="inline-flex gap-1.5">
-                            {inv.decision === 'PAID' && (
+                            {(inv.decision === 'PAID' || inv.decision === 'APPROVED') && (
                               <Button
                                 variant="primary"
                                 size="sm"
-                                onClick={() =>
-                                  setModalState({ open: true, mode: 'receipt', invoice: inv })
-                                }
+                                onClick={() => {
+                                  const linkedPay = payments.find(
+                                    (p) =>
+                                      String(p.invoiceId?._id || p.invoiceId) === String(inv.id)
+                                  );
+                                  setModalState({
+                                    open: true,
+                                    mode: 'receipt',
+                                    invoice: linkedPay ? { ...inv, ...linkedPay } : inv,
+                                  });
+                                }}
                               >
                                 <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
-                                Receipt
+                                Slip
                               </Button>
                             )}
                             {Array.isArray(inv.ruleChecks) && inv.ruleChecks.length > 0 && (
@@ -436,15 +971,23 @@ export default function InvoicesPage() {
                     <div className="flex items-center justify-between gap-2">
                       <StatusBadge decision={inv.decision} />
                       <div className="flex gap-1.5">
-                        {inv.decision === 'PAID' && (
+                        {(inv.decision === 'PAID' || inv.decision === 'APPROVED') && (
                           <Button
                             variant="primary"
                             size="sm"
-                            onClick={() =>
-                              setModalState({ open: true, mode: 'receipt', invoice: inv })
-                            }
+                            onClick={() => {
+                              const linkedPay = payments.find(
+                                (p) =>
+                                  String(p.invoiceId?._id || p.invoiceId) === String(inv.id)
+                              );
+                              setModalState({
+                                open: true,
+                                mode: 'receipt',
+                                invoice: linkedPay ? { ...inv, ...linkedPay } : inv,
+                              });
+                            }}
                           >
-                            Receipt
+                            Slip
                           </Button>
                         )}
                       </div>
@@ -466,6 +1009,7 @@ export default function InvoicesPage() {
         suppliers={suppliers}
         purchaseOrders={purchaseOrders}
         onAddSupplier={saveSupplier}
+        onReviewBankChange={reviewBankChange}
         onAddPo={savePo}
       />
 

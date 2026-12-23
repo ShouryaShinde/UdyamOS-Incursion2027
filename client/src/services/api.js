@@ -27,30 +27,183 @@ function logApiError(endpoint, err) {
   console.warn(`[UdyamOS] ${endpoint} failed:`, err?.message || err);
 }
 
+function toPaise(rupees) {
+  const num = Number(rupees);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.round(num * 100);
+}
+
+function fromPaise(paise) {
+  const num = Number(paise);
+  if (!Number.isFinite(num)) return 0;
+  return num / 100;
+}
+
+function extractApiError(err, fallback = 'Something went wrong. Please try again.') {
+  const serverMsg = err?.response?.data?.message;
+  const details = err?.response?.data?.details;
+  let message = typeof serverMsg === 'string' && serverMsg.trim() ? serverMsg.trim() : fallback;
+  if (message === 'Validation failed' && Array.isArray(details) && details.length > 0) {
+    message = details.map((d) => `${d.path ? `${d.path}: ` : ''}${d.message}`).join(' · ');
+  }
+  const error = new Error(message, { cause: err });
+  error.status = err?.response?.status;
+  error.details = details;
+  return error;
+}
+
+function mapPaymentStatusToDecision(inv) {
+  if (inv.decision) return inv.decision;
+  switch (inv.paymentStatus) {
+    case 'paid':
+      return 'PAID';
+    case 'approved':
+      return 'APPROVED';
+    case 'processing':
+      return 'PROCESSING';
+    case 'rejected':
+    case 'failed':
+      return 'BLOCKED';
+    default:
+      return 'HELD';
+  }
+}
+
 function normalizeInvoice(inv) {
   if (!inv || typeof inv !== 'object') return null;
+  const supplierObj = typeof inv.supplierId === 'object' && inv.supplierId !== null ? inv.supplierId : null;
+  const poObj = typeof inv.purchaseOrderId === 'object' && inv.purchaseOrderId !== null ? inv.purchaseOrderId : null;
+
+  const amount =
+    inv.totalAmountPaise !== undefined && inv.totalAmountPaise !== null
+      ? fromPaise(inv.totalAmountPaise)
+      : Number(inv.amount) || 0;
+
+  const expectedAmount =
+    poObj?.totalAmountPaise !== undefined
+      ? fromPaise(poObj.totalAmountPaise)
+      : inv.expectedAmount !== undefined && inv.expectedAmount !== null
+      ? Number(inv.expectedAmount)
+      : null;
+
   return {
     ...inv,
     id: inv._id || inv.id,
-    amount: Number(inv.amount) || 0,
-    expectedAmount:
-      inv.expectedAmount !== undefined && inv.expectedAmount !== null
-        ? Number(inv.expectedAmount)
-        : null,
+    supplierIdValue: supplierObj?._id || inv.supplierId || null,
+    supplierName: supplierObj?.name || inv.supplierName || 'Unknown supplier',
+    supplierVerified: supplierObj?.isVerified ?? inv.supplierVerified ?? false,
+    poNumber: poObj?.orderNumber || inv.poNumber || null,
+    amount,
+    expectedAmount,
+    decision: mapPaymentStatusToDecision(inv),
+    plainReason:
+      inv.plainReason ||
+      (inv.matchStatus === 'matched'
+        ? 'Matched with purchase order.'
+        : inv.matchStatus === 'mismatched'
+        ? 'Invoice items or price do not match purchase order.'
+        : inv.matchStatus === 'partially_matched'
+        ? 'Partial delivery / subset of purchase order items.'
+        : inv.matchStatus === 'unmatched'
+        ? 'No linked purchase order — owner verification required.'
+        : ''),
+  };
+}
+
+function normalizeSupplier(s) {
+  if (!s || typeof s !== 'object') return null;
+  const pendingBankEntry = Array.isArray(s.bankDetailsHistory)
+    ? [...s.bankDetailsHistory].reverse().find((h) => h.verificationStatus === 'pending') || null
+    : null;
+
+  return {
+    ...s,
+    id: s._id || s.id,
+    city: s.address?.city || s.city || '',
+    accountHolderName: s.bankDetails?.accountHolderName || s.accountHolderName || '',
+    bankName: s.bankDetails?.bankName || s.bankName || '',
+    accountNumber: s.bankDetails?.accountNumber || s.accountNumber || '',
+    ifsc: s.bankDetails?.ifscCode || s.ifsc || '',
+    upiId: s.bankDetails?.upiId || s.upiId || '',
+    pendingBankEntry,
+  };
+}
+
+function normalizePurchaseOrder(po) {
+  if (!po || typeof po !== 'object') return null;
+  const supplierObj = typeof po.supplierId === 'object' && po.supplierId !== null ? po.supplierId : null;
+  const items = Array.isArray(po.productList)
+    ? po.productList.map((it) => ({
+        name: it.productName,
+        qty: it.quantity,
+        unitPrice: fromPaise(it.unitPricePaise),
+        total: fromPaise(Math.round(it.quantity * it.unitPricePaise)),
+      }))
+    : Array.isArray(po.items)
+    ? po.items
+    : [];
+
+  return {
+    ...po,
+    id: po._id || po.id,
+    poNumber: po.orderNumber || po.poNumber,
+    supplierIdValue: supplierObj?._id || po.supplierId || null,
+    supplierName: supplierObj?.name || po.supplierName || '',
+    totalAmount:
+      po.totalAmountPaise !== undefined ? fromPaise(po.totalAmountPaise) : Number(po.totalAmount) || 0,
+    status: po.orderStatus === 'completed' ? 'MATCHED' : po.orderStatus || po.status || 'pending',
+    date: po.orderDate || po.date || po.createdAt,
+    items,
   };
 }
 
 function normalizeBudget(payload) {
   const raw = payload?.budget ?? payload;
   if (!raw || typeof raw !== 'object') return null;
+
+  if (raw.budgetLimitPaise !== undefined) {
+    const limit = fromPaise(raw.budgetLimitPaise);
+    const reserved = fromPaise(raw.reservedAmountPaise || 0);
+    const spent = fromPaise(raw.spentAmountPaise || 0);
+    const available =
+      raw.availableAmountPaise !== undefined
+        ? fromPaise(raw.availableAmountPaise)
+        : Math.max(0, limit - reserved - spent);
+    return {
+      ...raw,
+      limit,
+      reserved,
+      spent,
+      available,
+      currency: 'INR',
+      weekLabel: 'This week',
+    };
+  }
+
   const limit = Number(raw.limit);
   if (!Number.isFinite(limit) || limit <= 0) return null;
-  const spent = Number(raw.spent);
+  const spent = Number(raw.spent) || 0;
+  const reserved = Number(raw.reserved) || 0;
   return {
     limit,
-    spent: Number.isFinite(spent) && spent >= 0 ? spent : 0,
+    reserved,
+    spent,
+    available: Math.max(0, limit - reserved - spent),
     currency: raw.currency || 'INR',
     weekLabel: raw.weekLabel || 'This week',
+  };
+}
+
+function normalizePayment(p) {
+  if (!p || typeof p !== 'object') return null;
+  const invObj = typeof p.invoiceId === 'object' && p.invoiceId !== null ? p.invoiceId : null;
+  const supObj = typeof p.supplierId === 'object' && p.supplierId !== null ? p.supplierId : null;
+  return {
+    ...p,
+    id: p._id || p.id,
+    invoiceNumber: invObj?.invoiceNumber || '',
+    supplierName: supObj?.name || '',
+    amount: p.amountPaise !== undefined ? fromPaise(p.amountPaise) : 0,
   };
 }
 
@@ -107,6 +260,7 @@ export async function registerRequest({
   shopname,
   phone,
   businessAddress,
+  payerBankDetails,
 }) {
   try {
     const payload = {
@@ -118,6 +272,9 @@ export async function registerRequest({
       ...(businessAddress && Object.values(businessAddress).some(Boolean)
         ? { businessAddress }
         : {}),
+      ...(payerBankDetails && Object.values(payerBankDetails).some(Boolean)
+        ? { payerBankDetails }
+        : {}),
     };
     const res = await apiClient.post('/auth/register', payload);
     if (res.data?.token && res.data?.user) {
@@ -127,6 +284,19 @@ export async function registerRequest({
   } catch (err) {
     logApiError('POST /auth/register', err);
     throw buildAuthError(err, 'Could not create your account. Please try again.');
+  }
+}
+
+export async function updateMeRequest(payload) {
+  try {
+    const res = await apiClient.patch('/auth/me', payload);
+    if (res.data?.user) {
+      return res.data.user;
+    }
+    throw new Error('Could not update shop profile.');
+  } catch (err) {
+    logApiError('PATCH /auth/me', err);
+    throw buildAuthError(err, 'Could not update shop profile.');
   }
 }
 
@@ -151,7 +321,56 @@ export async function getInvoices() {
     return list.map(normalizeInvoice).filter(Boolean);
   } catch (err) {
     logApiError('GET /invoices', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
+  }
+}
+
+export async function createInvoice(payload) {
+  try {
+    const body = {
+      invoiceNumber: payload.invoiceNumber,
+      supplierId: payload.supplierId,
+      purchaseOrderId: payload.purchaseOrderId || null,
+      invoiceDate: payload.invoiceDate,
+      dueDate: payload.dueDate,
+      items: (payload.items || []).map((it) => ({
+        productName: it.productName,
+        quantity: Number(it.quantity),
+        unitPricePaise:
+          it.unitPricePaise !== undefined ? it.unitPricePaise : toPaise(it.unitPrice),
+      })),
+      ...(payload.claimedTotalPaise !== undefined && payload.claimedTotalPaise !== null
+        ? { claimedTotalPaise: payload.claimedTotalPaise }
+        : {}),
+      ...(payload.extractedBankDetails ? { extractedBankDetails: payload.extractedBankDetails } : {}),
+      ...(payload.fileHash ? { fileHash: payload.fileHash } : {}),
+      ...(payload.invoiceImageUrl ? { invoiceImageUrl: payload.invoiceImageUrl } : {}),
+      autoApproveIfValid: Boolean(payload.autoApproveIfValid),
+    };
+    const res = await apiClient.post('/invoices', body);
+    return {
+      invoice: normalizeInvoice(res.data?.invoice),
+      payment: res.data?.payment ? normalizePayment(res.data.payment) : null,
+      verification: res.data?.verification || null,
+    };
+  } catch (err) {
+    logApiError('POST /invoices', err);
+    throw extractApiError(err);
+  }
+}
+
+export async function verifyInvoice(id, extractedBankDetails = null) {
+  try {
+    const res = await apiClient.post(`/invoices/${id}/verify`, {
+      extractedBankDetails: extractedBankDetails || null,
+    });
+    return {
+      invoice: normalizeInvoice(res.data?.invoice),
+      verification: res.data?.verification || null,
+    };
+  } catch (err) {
+    logApiError(`POST /invoices/${id}/verify`, err);
+    throw extractApiError(err);
   }
 }
 
@@ -160,10 +379,70 @@ export async function getSuppliers() {
     const res = await apiClient.get('/suppliers');
     const list = res.data?.suppliers ?? res.data;
     if (!Array.isArray(list)) return [];
-    return list.map((s) => ({ ...s, id: s._id || s.id }));
+    return list.map(normalizeSupplier).filter(Boolean);
   } catch (err) {
     logApiError('GET /suppliers', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
+  }
+}
+
+export async function createSupplier(supplier) {
+  try {
+    const body = supplier.bankDetails
+      ? supplier
+      : {
+          name: supplier.name,
+          email: supplier.email,
+          ...(supplier.phone ? { phone: supplier.phone } : {}),
+          ...(supplier.gstin ? { gstin: supplier.gstin } : {}),
+          ...(supplier.city || supplier.pincode || supplier.street || supplier.state
+            ? {
+                address: {
+                  ...(supplier.street ? { street: supplier.street } : {}),
+                  ...(supplier.city ? { city: supplier.city } : {}),
+                  ...(supplier.state ? { state: supplier.state } : {}),
+                  ...(supplier.pincode ? { pincode: supplier.pincode } : {}),
+                },
+              }
+            : {}),
+          bankDetails: {
+            accountHolderName: supplier.accountHolderName || supplier.name,
+            accountNumber: supplier.accountNumber,
+            ifscCode: supplier.ifscCode || supplier.ifsc,
+            bankName: supplier.bankName,
+            upiId: supplier.upiId || null,
+          },
+          markVerified: Boolean(supplier.markVerified),
+        };
+
+    const res = await apiClient.post('/suppliers', body);
+    return normalizeSupplier(res.data?.supplier ?? res.data);
+  } catch (err) {
+    logApiError('POST /suppliers', err);
+    throw extractApiError(err);
+  }
+}
+
+export async function proposeSupplierBankChange(supplierId, bankDetails) {
+  try {
+    const res = await apiClient.post(`/suppliers/${supplierId}/bank-details`, bankDetails);
+    return normalizeSupplier(res.data?.supplier);
+  } catch (err) {
+    logApiError(`POST /suppliers/${supplierId}/bank-details`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function reviewSupplierBankChange(supplierId, historyId, { decision, reason }) {
+  try {
+    const res = await apiClient.patch(
+      `/suppliers/${supplierId}/bank-details/${historyId}/review`,
+      { decision, ...(reason ? { reason } : {}) }
+    );
+    return normalizeSupplier(res.data?.supplier);
+  } catch (err) {
+    logApiError(`PATCH /suppliers/${supplierId}/bank-details/${historyId}/review`, err);
+    throw extractApiError(err);
   }
 }
 
@@ -172,21 +451,113 @@ export async function getPurchaseOrders() {
     const res = await apiClient.get('/purchase-orders');
     const list = res.data?.purchaseOrders ?? res.data;
     if (!Array.isArray(list)) return [];
-    return list.map((po) => ({ ...po, id: po._id || po.id }));
+    return list.map(normalizePurchaseOrder).filter(Boolean);
   } catch (err) {
     logApiError('GET /purchase-orders', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
+  }
+}
+
+export async function createPurchaseOrder(po) {
+  try {
+    const body = {
+      orderNumber: po.orderNumber || po.poNumber,
+      supplierId: po.supplierId,
+      ...(po.expectedDeliveryDate ? { expectedDeliveryDate: po.expectedDeliveryDate } : {}),
+      productList: (po.productList || po.items || []).map((it) => ({
+        productName: it.productName || it.name,
+        quantity: Number(it.quantity ?? it.qty),
+        unitPricePaise:
+          it.unitPricePaise !== undefined ? it.unitPricePaise : toPaise(it.unitPrice),
+      })),
+    };
+    const res = await apiClient.post('/purchase-orders', body);
+    return normalizePurchaseOrder(res.data?.purchaseOrder ?? res.data);
+  } catch (err) {
+    logApiError('POST /purchase-orders', err);
+    throw extractApiError(err);
   }
 }
 
 export async function getBudget() {
   try {
-    const res = await apiClient.get('/budget');
+    const res = await apiClient.get('/budgets/current');
+    if (res.data?.configured === false || !res.data?.budget) return null;
     return normalizeBudget(res.data);
   } catch (err) {
     if (err?.response?.status === 404) return null;
-    logApiError('GET /budget', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    logApiError('GET /budgets/current', err);
+    throw extractApiError(err);
+  }
+}
+
+export async function updateBudget(limitRupees) {
+  try {
+    const res = await apiClient.put('/budgets/current', {
+      budgetLimitPaise: toPaise(limitRupees),
+    });
+    return normalizeBudget(res.data);
+  } catch (err) {
+    logApiError('PUT /budgets/current', err);
+    throw extractApiError(err);
+  }
+}
+
+export async function getPayments() {
+  try {
+    const res = await apiClient.get('/payments');
+    const list = res.data?.payments ?? res.data;
+    if (!Array.isArray(list)) return [];
+    return list.map(normalizePayment).filter(Boolean);
+  } catch (err) {
+    logApiError('GET /payments', err);
+    throw extractApiError(err);
+  }
+}
+
+export async function approvePayment(id) {
+  try {
+    const res = await apiClient.post(`/payments/${id}/approve`);
+    return normalizePayment(res.data?.payment);
+  } catch (err) {
+    logApiError(`POST /payments/${id}/approve`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function rejectPayment(id, reason = '') {
+  try {
+    const res = await apiClient.post(`/payments/${id}/reject`, { reason: reason || null });
+    return normalizePayment(res.data?.payment);
+  } catch (err) {
+    logApiError(`POST /payments/${id}/reject`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function cancelPayment(id) {
+  try {
+    const res = await apiClient.post(`/payments/${id}/cancel`);
+    return normalizePayment(res.data?.payment);
+  } catch (err) {
+    logApiError(`POST /payments/${id}/cancel`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function updateInvoiceDecision(id, decision, options = {}) {
+  const mappedDecision =
+    decision === 'PAID' || decision === 'approve' ? 'approve' : 'reject';
+  try {
+    const res = await apiClient.post(`/invoices/${id}/decision`, {
+      decision: mappedDecision,
+      confirmOverride: Boolean(options.confirmOverride),
+      reason: options.reason || null,
+    });
+    return normalizeInvoice(res.data?.invoice ?? res.data);
+  } catch (err) {
+    logApiError(`POST /invoices/${id}/decision`, err);
+    throw extractApiError(err);
   }
 }
 
@@ -198,7 +569,7 @@ export async function getStock() {
     return list.map((s) => ({ ...s, id: s._id || s.id }));
   } catch (err) {
     logApiError('GET /stock', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
@@ -211,7 +582,7 @@ export async function getSalesSummary() {
     return { weeklySales: list, salesToday: today };
   } catch (err) {
     logApiError('GET /sales/weekly', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
@@ -239,7 +610,7 @@ export async function uploadInvoice({ file, text }) {
         cause: err,
       });
     }
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
@@ -255,7 +626,7 @@ export async function confirmInvoiceAndUpdateStock(draft, confirmedLines) {
     };
   } catch (err) {
     logApiError('POST /invoices/confirm', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
@@ -265,49 +636,7 @@ export async function addStockEntry(payload) {
     return res.data?.item ?? res.data;
   } catch (err) {
     logApiError('POST /stock/entries', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
-  }
-}
-
-export async function updateInvoiceDecision(id, decision, note = '') {
-  try {
-    const res = await apiClient.patch(`/invoices/${id}/decision`, { decision, note });
-    return normalizeInvoice(res.data?.invoice ?? res.data);
-  } catch (err) {
-    logApiError(`PATCH /invoices/${id}/decision`, err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
-  }
-}
-
-export async function createSupplier(supplier) {
-  try {
-    const res = await apiClient.post('/suppliers', supplier);
-    const created = res.data?.supplier ?? res.data;
-    return { ...created, id: created?._id || created?.id };
-  } catch (err) {
-    logApiError('POST /suppliers', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
-  }
-}
-
-export async function createPurchaseOrder(po) {
-  try {
-    const res = await apiClient.post('/purchase-orders', po);
-    const created = res.data?.purchaseOrder ?? res.data;
-    return { ...created, id: created?._id || created?.id };
-  } catch (err) {
-    logApiError('POST /purchase-orders', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
-  }
-}
-
-export async function updateBudget(limit) {
-  try {
-    const res = await apiClient.patch('/budget', { limit: Number(limit) });
-    return normalizeBudget(res.data);
-  } catch (err) {
-    logApiError('PATCH /budget', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
@@ -320,16 +649,17 @@ export async function askAssistant(question) {
     };
   } catch (err) {
     logApiError('POST /assistant/ask', err);
-    throw new Error('Something went wrong. Please try again.', { cause: err });
+    throw extractApiError(err);
   }
 }
 
 export async function fetchBootstrapState() {
-  const [invRes, supRes, poRes, budRes, stkRes, salesRes] = await Promise.allSettled([
+  const [invRes, supRes, poRes, budRes, payRes, stkRes, salesRes] = await Promise.allSettled([
     getInvoices(),
     getSuppliers(),
     getPurchaseOrders(),
     getBudget(),
+    getPayments(),
     getStock(),
     getSalesSummary(),
   ]);
@@ -339,6 +669,7 @@ export async function fetchBootstrapState() {
     suppliers: supRes.status === 'fulfilled' ? supRes.value : [],
     purchaseOrders: poRes.status === 'fulfilled' ? poRes.value : [],
     budget: budRes.status === 'fulfilled' ? budRes.value : null,
+    payments: payRes.status === 'fulfilled' ? payRes.value : [],
     stock: stkRes.status === 'fulfilled' ? stkRes.value : [],
     weeklySales: salesRes.status === 'fulfilled' ? salesRes.value.weeklySales : [],
     salesToday: salesRes.status === 'fulfilled' ? salesRes.value.salesToday : 0,
