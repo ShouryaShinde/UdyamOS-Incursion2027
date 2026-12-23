@@ -1,10 +1,14 @@
 ﻿import io
 import os
 import tempfile
+import traceback
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.responses import JSONResponse
 from PIL import Image
+
+os.environ["FLAGS_use_mkldnn"] = "0"
+os.environ["FLAGS_enable_pir_api"] = "0"
 
 # Global holder for the loaded OCR pipeline
 ocr_pipeline = None
@@ -20,12 +24,20 @@ def load_ocr_model():
     try:
         from paddleocr import PaddleOCRVL
         print("Loading PaddleOCR-VL on GPU...")
-        ocr_pipeline = ("vl", PaddleOCRVL(device="gpu:0"))
+        ocr_pipeline = ("vl", PaddleOCRVL(device="gpu:0", use_queues=False))
         print("PaddleOCR-VL loaded successfully.")
     except Exception as e:
         print(f"PaddleOCR-VL failed to load ({e}). Falling back to standard PaddleOCR...")
         from paddleocr import PaddleOCR
-        ocr_pipeline = ("standard", PaddleOCR(use_angle_cls=True, lang="en"))
+        ocr_pipeline = (
+            "standard",
+            PaddleOCR(
+                use_angle_cls=True,
+                lang="en",
+                enable_mkldnn=False,
+                device="gpu:0",
+            ),
+        )
         print("Standard PaddleOCR loaded successfully.")
 
 
@@ -62,14 +74,30 @@ def extract_text_from_vl(image_path: str) -> str:
 
 
 def extract_text_from_standard(image_path: str) -> str:
-    """Runs standard PaddleOCR and joins detected lines into a transcript."""
+    """Runs standard PaddleOCR (compatible with both v2.x and v3.x) and returns plain text."""
     _, model = ocr_pipeline
-    result = model.ocr(image_path, cls=True)
     lines = []
-    if result and result[0]:
-        for line in result[0]:
-            text = line[1][0]
-            lines.append(text)
+
+    # PaddleOCR 3.x uses .predict() without cls=True
+    if hasattr(model, "predict"):
+        output = model.predict(image_path)
+        for res in output:
+            # PaddleOCR 3.x result objects store recognized lines in `rec_texts`
+            if isinstance(res, dict) and "rec_texts" in res:
+                lines.extend(res["rec_texts"])
+            elif hasattr(res, "res") and isinstance(res.res, dict) and "rec_texts" in res.res:
+                lines.extend(res.res["rec_texts"])
+            elif hasattr(res, "get") and res.get("rec_texts"):
+                lines.extend(res.get("rec_texts"))
+            else:
+                lines.append(str(res))
+    else:
+        # Fallback for PaddleOCR 2.x
+        result = model.ocr(image_path)
+        if result and result[0]:
+            for line in result[0]:
+                lines.append(line[1][0])
+
     return "\n".join(lines).strip()
 
 
@@ -80,10 +108,17 @@ async def process_invoice(file: UploadFile = File(...)):
 
     try:
         contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        raw_img = Image.open(io.BytesIO(contents))
+        if raw_img.mode in ("RGBA", "LA", "P"):
+            raw_img = raw_img.convert("RGBA")
+            background = Image.new("RGB", raw_img.size, (255, 255, 255))
+            background.paste(raw_img, mask=raw_img.split()[-1])
+            image = background
+        else:
+            image = raw_img.convert("RGB")
 
-        # Resize large photos to stay safely within 6 GB VRAM
-        image.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM))
+        # Keep slightly smaller for 6 GB VRAM safety
+        image.thumbnail((1024, 1024))
 
         # Save to a temporary PNG file for PaddleOCR
         with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
@@ -109,4 +144,5 @@ async def process_invoice(file: UploadFile = File(...)):
             }
         )
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"OCR processing failed: {str(e)}")
