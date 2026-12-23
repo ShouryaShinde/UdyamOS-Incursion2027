@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, useState } from 'react';
-import { loginRequest } from '../services/api';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { loginRequest, logoutRequest, registerRequest } from '../services/api';
 
 const AUTH_STORAGE_KEY = 'udyamos_auth';
 
@@ -22,8 +22,7 @@ function readStoredAuth() {
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStoredAuth);
 
-  const login = async ({ identifier, password }) => {
-    const res = await loginRequest({ identifier, password });
+  const persistSession = useCallback((res) => {
     const next = { token: res.token, user: res.user };
     setSession(next);
     try {
@@ -32,16 +31,27 @@ export function AuthProvider({ children }) {
       return next;
     }
     return next;
-  };
+  }, []);
 
-  const logout = () => {
+  const login = useCallback(async ({ email, phone, password }) => {
+    const res = await loginRequest({ email, phone, password });
+    return persistSession(res);
+  }, [persistSession]);
+
+  const register = useCallback(async (payload) => {
+    const res = await registerRequest(payload);
+    return persistSession(res);
+  }, [persistSession]);
+
+  const logout = useCallback(() => {
+    logoutRequest();
     setSession(null);
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {
       return undefined;
     }
-  };
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -49,9 +59,10 @@ export function AuthProvider({ children }) {
       token: session?.token || null,
       isAuthenticated: Boolean(session?.token && session?.user),
       login,
+      register,
       logout,
     }),
-    [session]
+    [session, login, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

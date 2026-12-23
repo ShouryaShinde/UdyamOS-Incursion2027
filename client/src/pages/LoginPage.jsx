@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/Logo';
 import Card from '../components/ui/Card';
@@ -15,7 +15,7 @@ export default function LoginPage() {
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/';
 
-  const [identifier, setIdentifier] = useState('');
+  const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -28,39 +28,52 @@ export default function LoginPage() {
 
   const validate = () => {
     const errors = {};
-    const trimmed = identifier.trim();
+    const trimmed = emailOrPhone.trim();
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
     const digitsOnly = trimmed.replace(/[\s+-]/g, '');
     const isMobile = /^(91)?[6-9]\d{9}$/.test(digitsOnly);
 
     if (!trimmed) {
-      errors.identifier = 'Please enter your mobile number or email.';
+      errors.email = 'Please enter your email or mobile number.';
     } else if (!isEmail && !isMobile) {
-      errors.identifier = 'Enter a valid 10-digit mobile number or email address.';
+      errors.email = 'Enter a valid email address or 10-digit mobile number.';
     }
 
     if (!password) {
       errors.password = 'Please enter your password.';
-    } else if (password.length < 6) {
-      errors.password = 'Password must be at least 6 characters.';
     }
 
-    return errors;
+    return { errors, isEmail, trimmed };
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError('');
-    const errors = validate();
+    const { errors, isEmail, trimmed } = validate();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
     setIsSubmitting(true);
     try {
-      await login({ identifier: identifier.trim(), password });
+      await login(
+        isEmail
+          ? { email: trimmed.toLowerCase(), password }
+          : { phone: trimmed, password }
+      );
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setFormError(err?.message || 'Something went wrong. Please try again.');
+      if (err?.fieldErrors && Object.keys(err.fieldErrors).length > 0) {
+        setFieldErrors({
+          email: err.fieldErrors.email || err.fieldErrors.phone || '',
+          password: err.fieldErrors.password || '',
+        });
+      }
+      if (err?.status === 401) {
+        setFormError('Email/mobile or password is incorrect');
+      } else if (!err?.fieldErrors || Object.keys(err.fieldErrors).length === 0) {
+        setFormError(err?.message || 'Something went wrong. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -109,19 +122,20 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
               <Input
-                id="login-identifier"
+                id="login-email"
                 type="text"
                 autoComplete="username"
-                label="Mobile number or email"
-                placeholder="Enter mobile number or email"
-                value={identifier}
+                label="Email or mobile number"
+                placeholder="Enter email or 10-digit mobile number"
+                value={emailOrPhone}
                 onChange={(e) => {
-                  setIdentifier(e.target.value);
-                  if (fieldErrors.identifier) {
-                    setFieldErrors((prev) => ({ ...prev, identifier: '' }));
+                  setEmailOrPhone(e.target.value);
+                  if (fieldErrors.email) {
+                    setFieldErrors((prev) => ({ ...prev, email: '' }));
                   }
+                  if (formError) setFormError('');
                 }}
-                error={fieldErrors.identifier}
+                error={fieldErrors.email}
               />
 
               <Input
@@ -136,6 +150,7 @@ export default function LoginPage() {
                   if (fieldErrors.password) {
                     setFieldErrors((prev) => ({ ...prev, password: '' }));
                   }
+                  if (formError) setFormError('');
                 }}
                 error={fieldErrors.password}
                 rightSlot={
@@ -167,6 +182,16 @@ export default function LoginPage() {
                 </Button>
               </div>
             </form>
+
+            <p className="mt-6 text-center text-sm text-[#666666]">
+              New here?{' '}
+              <Link
+                to="/signup"
+                className="font-bold text-[#111111] underline decoration-[#FFC914] decoration-2 underline-offset-4 hover:opacity-80"
+              >
+                Create an account
+              </Link>
+            </p>
           </Card>
 
           <p className="mt-4 text-center text-xs text-[#666666]">
