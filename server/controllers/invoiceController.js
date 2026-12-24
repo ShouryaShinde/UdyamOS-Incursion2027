@@ -90,6 +90,10 @@ export const createInvoice = asyncHandler(async (req, res) => {
         extractedBankDetails
     });
 
+    if (!purchaseOrder && verification.matchedPurchaseOrder) {
+        purchaseOrder = verification.matchedPurchaseOrder;
+    }
+
     if (verification.isDuplicate) {
         await recordAuditLog({
             shopOwnerId,
@@ -284,6 +288,11 @@ export const createInvoice = asyncHandler(async (req, res) => {
         return { invoice, payment };
     });
 
+    await result.invoice.populate([
+        { path: "supplierId", select: "name email isVerified isActive" },
+        { path: "purchaseOrderId", select: "orderNumber totalAmountPaise orderStatus" }
+    ]);
+
     res.status(201).json({
         success: true,
         invoice: result.invoice,
@@ -363,6 +372,10 @@ export const verifyInvoice = asyncHandler(async (req, res) => {
         extractedBankDetails: req.body?.extractedBankDetails || null,
         excludeInvoiceId: invoice._id
     });
+
+    if (!invoice.purchaseOrderId && verification.matchedPurchaseOrder) {
+        invoice.purchaseOrderId = verification.matchedPurchaseOrder._id;
+    }
 
     if (!["approved", "processing", "paid", "rejected"].includes(invoice.paymentStatus)) {
         invoice.matchStatus = verification.matchStatus;

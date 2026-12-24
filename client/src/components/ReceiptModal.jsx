@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   X,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
 import Button from './ui/Button';
 import IconCircle from './ui/IconCircle';
 import { useAuth } from '../context/AuthContext';
+import { downloadPaymentSlipPdf } from '../services/api';
 import {
   downloadReceiptSummary,
   formatDateTime,
@@ -25,6 +27,8 @@ export default function ReceiptModal({
   isSendingEmail = false,
 }) {
   const { user } = useAuth();
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const { open, mode, invoice } = modalState;
   if (!open || !invoice) return null;
 
@@ -54,6 +58,27 @@ export default function ReceiptModal({
     'Mock Payment Pending';
   const slipEmail = invoice.slipEmail || null;
   const isSettled = invoice.paymentStatus === 'success' || invoice.decision === 'PAID';
+
+  const paymentId =
+    invoice.payment?._id ||
+    invoice.payment?.id ||
+    (invoice.paymentMode || invoice.payeeDetails ? invoice.id || invoice._id : null);
+
+  const handleDownloadPdf = async () => {
+    setDownloadError('');
+    if (!paymentId) {
+      downloadReceiptSummary(invoice, payer);
+      return;
+    }
+    setIsDownloadingPdf(true);
+    try {
+      await downloadPaymentSlipPdf(paymentId, invoice.invoiceNumber || paymentId);
+    } catch (err) {
+      setDownloadError(err?.message || 'Could not download PDF slip.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/45 p-4">
@@ -182,6 +207,12 @@ export default function ReceiptModal({
               </div>
             </dl>
 
+            {downloadError && (
+              <div className="mt-3 rounded-xl border border-[#111111] bg-[#FFF4C2] px-3.5 py-2.5 text-xs font-bold text-[#111111]">
+                {downloadError}
+              </div>
+            )}
+
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               {isSettled && onSendSlipEmail && (
                 <Button
@@ -197,10 +228,11 @@ export default function ReceiptModal({
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => downloadReceiptSummary(invoice, payer)}
+                disabled={isDownloadingPdf}
+                onClick={handleDownloadPdf}
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
-                Download Slip
+                {isDownloadingPdf ? 'Generating PDF...' : 'Download PDF'}
               </Button>
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Close

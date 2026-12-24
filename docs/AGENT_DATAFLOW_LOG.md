@@ -168,3 +168,36 @@
   - Updated `client/src/services/api.js`, `client/src/context/AppDataContext.jsx`, `client/src/utils/format.js`, `client/src/pages/SignupPage.jsx`, `client/src/components/OwnerProfileModal.jsx`, `client/src/components/MasterDataDrawer.jsx`, `client/src/components/ReceiptModal.jsx`, and `client/src/pages/InvoicesPage.jsx` with verification result cards, **Confirm & Pay Now (Mock)** / **Approve & Pay Now (Mock)** flows, `unknown` reconciliation buttons, auto-opened payment slip modal, **Download Slip**, and **Email Supplier** actions.
   - Verified `client` `vite build` + `eslint` (exit code `0`) and ran an end-to-end backend test against MongoDB Atlas covering execution, idempotency replay, masked `.txt` slip download, `unknown` attempt blocking retry (`409`), reconciliation as `failed`, retry success (`attemptNumber: 2`), atomic budget accounting (`spentAmountPaise: 150000`, `reservedAmountPaise: 0`), and mock email dispatch (`supplier_mock@udyamos.test`).
 - **Next Suggested Action:** Configure `SMTP_*` (or `EMAIL_USE_ETHEREAL=true`) in `server/.env` if real email delivery/preview URLs are desired during demos, and connect teammate's LLM extraction JSON output to `POST /api/invoices`.
+
+### Entry #11 — 2026-12-24
+- **Prompt Summary:** Upgrade payment slip downloads from `.txt` to a nicely designed PDF format.
+- **Operations Performed:**
+  - Installed `pdfkit` in `server/` and added `generatePaymentSlipPdfBuffer(slip)` in `server/services/paymentSlipService.js` matching the UdyamOS design system (`#FFC914` header banner, status pill, hero summary card, rounded Paid From / Paid To cards with clipped top accent bars, invoice reference strip, line-item table with page-break safety, total box, deterministic-controls callout, and footer; `Rs.` formatting for crisp WinAnsi Helvetica rendering).
+  - Updated `server/services/emailService.js` to attach the generated `.pdf` (`application/pdf`) instead of `.txt`, and updated `server/controllers/paymentController.js` (`GET /api/payments/:id/slip?format=pdf`, keeping `?format=txt` available).
+  - Added `downloadPaymentSlipPdf` in `client/src/services/api.js`, wired **Download PDF** in `client/src/components/ReceiptModal.jsx`, fixed `maskAccount` double-masking (`"****"` -> `"********"`) in `client/src/utils/format.js`, and replaced `.txt` fallback with a styled printable HTML/PDF view.
+  - Visually inspected rendered PDF page (`sample_slip.pdf`), verified `emailService` PDF dispatch, and verified `client` `vite build` + `eslint` passed with exit code `0`.
+- **Next Suggested Action:** Restart `node server.js` and test **Download PDF** / **Email Supplier** from the Payment Slip modal in the browser.
+
+### Entry #12 — 2026-12-24
+- **Prompt Summary:** Fix 5 workflow bugs: (1) auto-match open PO when invoice omits PO selection, (2) move completed payments out of Payment Queue, (3) auto-generate PO order numbers, (4) show rich PO details in invoice form & exclude completed/cancelled POs (and mark POs completed on payment), (5) fix mailer truthfulness/SMTP reporting.
+- **Operations Performed:**
+  - Added `findAutoMatchingPurchaseOrder` in `server/services/verificationEngine.js` and wired auto-PO discovery into `createInvoice` and `verifyInvoice` in `server/controllers/invoiceController.js` (attaching `AUTO_MATCHED_PO` flag and populating `purchaseOrderId`).
+  - Made `orderNumber` optional in `server/routes/purchaseOrderRoutes.js` and added `generateNextOrderNumber` (`PO-YYYY-NNN` sequential IST-year generator, default status `confirmed`) in `server/controllers/purchaseOrderController.js`.
+  - Updated `server/services/mockPaymentService.js` (`syncPurchaseOrderOnPaymentSuccess`) to transition linked POs to `completed` (or `partially_received` for partial matches) upon payment success.
+  - Updated `server/services/emailService.js` so unconfigured SMTP returns `sent: false` (`transportMode: "unconfigured"`) instead of falsely reporting `sent: true`, and validated `info.accepted`/`info.rejected` on SMTP sends.
+  - Updated `client/src/components/MasterDataDrawer.jsx` (auto-generated PO order number badge, multi-item PO form, accurate `orderStatus` pill), `client/src/pages/InvoicesPage.jsx` & `UploadInvoicePage.jsx` (open-PO-only dropdown with item/total/date summary + Selected PO Details card + "Fill items from PO", split **Payment Queue (Awaiting Execution)** vs **Completed Payments**, and auto-matched PO badge), and `client/src/context/AppDataContext.jsx` (refresh `purchaseOrders` after payment and surface email failures accurately).
+  - Verified `client` `vite build` + `eslint` (`0` errors) and ran an E2E test against MongoDB Atlas + real Gmail SMTP confirming auto-generated POs, auto-PO matching, PO completion on payment, real SMTP send (`transportMode: "smtp"`), and honest `sent: false` when SMTP is unconfigured.
+- **Next Suggested Action:** Restart `node server.js` so all updated backend controllers/services and `.env` SMTP credentials are active, then test end-to-end in the browser.
+
+### Entry #13 — 2026-12-24
+- **Prompt Summary:** Limit the Completed Payments section in `InvoicesPage.jsx` to display at most the 2 most recent completed payments.
+- **Operations Performed:**
+  - Updated `completedPayments` memo in `client/src/pages/InvoicesPage.jsx` to sort settled payments by `paidAt || updatedAt || createdAt` descending and `.slice(0, 2)`, and renamed the section heading to `Recent Completed Payments (Slips & Email Status)`.
+- **Next Suggested Action:** Verify in browser UI; older paid invoices remain accessible with **Slip** buttons in the **All invoices** table.
+
+### Entry #14 — 2026-12-24
+- **Prompt Summary:** Add a section on the Invoices page to view pending Purchase Orders.
+- **Operations Performed:**
+  - Added `pendingPurchaseOrders` (`!['completed', 'cancelled'].includes(po.orderStatus)`) and `handleCreateInvoiceFromPo` in `client/src/pages/InvoicesPage.jsx`.
+  - Added a **Pending Purchase Orders** section displaying PO number, status, supplier, dates, total amount, line items, **Manage Orders**, and **Create Invoice from PO** (pre-fills the New Invoice form with supplier, PO, and items).
+- **Next Suggested Action:** Review in the browser UI.

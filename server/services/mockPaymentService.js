@@ -21,6 +21,30 @@ const buildMockTransactionRef = () => {
     return `MOCK-PAY-${datePart}-${randPart}`;
 };
 
+const syncPurchaseOrderOnPaymentSuccess = async ({ invoiceId, shopOwnerId, session }) => {
+    const invoice = await Invoice.findOneAndUpdate(
+        { _id: invoiceId, shopOwnerId },
+        { $set: { paymentStatus: "paid" } },
+        { returnDocument: "after", session: session || undefined }
+    );
+
+    if (invoice?.purchaseOrderId) {
+        const nextPoStatus =
+            invoice.matchStatus === "partially_matched" ? "partially_received" : "completed";
+        await PurchaseOrder.updateOne(
+            {
+                _id: invoice.purchaseOrderId,
+                shopOwnerId,
+                orderStatus: { $nin: ["completed", "cancelled"] }
+            },
+            { $set: { orderStatus: nextPoStatus } },
+            { session: session || undefined }
+        );
+    }
+
+    return invoice;
+};
+
 /**
  * Loads full linked entities and builds a masked Payment Slip for a Payment document.
  */
@@ -199,11 +223,11 @@ export const executeMockPayment = async ({
             payment.paidAt = now;
             await payment.save({ session });
 
-            await Invoice.updateOne(
-                { _id: payment.invoiceId, shopOwnerId },
-                { $set: { paymentStatus: "paid" } },
-                { session }
-            );
+            await syncPurchaseOrderOnPaymentSuccess({
+                invoiceId: payment.invoiceId,
+                shopOwnerId,
+                session
+            });
 
             await recordAuditLog({
                 shopOwnerId,
@@ -373,11 +397,11 @@ export const reconcileUnknownAttempt = async ({
             payment.paidAt = now;
             await payment.save({ session });
 
-            await Invoice.updateOne(
-                { _id: payment.invoiceId, shopOwnerId },
-                { $set: { paymentStatus: "paid" } },
-                { session }
-            );
+            await syncPurchaseOrderOnPaymentSuccess({
+                invoiceId: payment.invoiceId,
+                shopOwnerId,
+                session
+            });
 
             await recordAuditLog({
                 shopOwnerId,

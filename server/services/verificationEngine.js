@@ -1,4 +1,5 @@
 import Invoice from "../models/Invoice.js";
+import PurchaseOrder from "../models/PurchaseOrder.js";
 import { computeLineItemsTotalPaise } from "../utils/currency.js";
 import { maskAccountNumber } from "../utils/masking.js";
 import { checkBudgetAvailability } from "./budgetService.js";
@@ -306,12 +307,44 @@ export const verifySupplierAndBankDetails = ({ supplier, extractedBankDetails = 
 };
 
 /**
+ * Searches open purchase orders for the same owner & supplier and returns the first
+ * exact line-item & total match when the user did not manually link a PO.
+ */
+export const findAutoMatchingPurchaseOrder = async ({
+    shopOwnerId,
+    supplierId,
+    items,
+    computedTotalPaise
+}) => {
+    const candidates = await PurchaseOrder.find({
+        shopOwnerId,
+        supplierId,
+        orderStatus: { $in: ["pending", "confirmed", "partially_received"] }
+    }).sort({ orderDate: 1, createdAt: 1 });
+
+    for (const po of candidates) {
+        const result = matchInvoiceAgainstPO({
+            invoiceItems: items,
+            computedTotalPaise,
+            invoiceSupplierId: supplierId,
+            purchaseOrder: po
+        });
+        if (result.matchStatus === "matched") {
+            return po;
+        }
+    }
+
+    return null;
+};
+
+/**
  * Runs all deterministic verification engine checks for an invoice.
  */
 export const runVerificationEngine = async ({
     shopOwnerId,
     supplier,
     purchaseOrder = null,
+    autoMatchedPo = false,
     items,
     claimedTotalPaise = null,
     invoiceNumber,
@@ -354,12 +387,32 @@ export const runVerificationEngine = async ({
         });
     }
 
-    // 3. Purchase Order matching check
+    // 3. Purchase Order matching check (auto-discover an exact matching open PO if none selected)
+    let resolvedPurchaseOrder = purchaseOrder;
+    let wasAutoMatched = Boolean(autoMatchedPo);
+    if (!resolvedPurchaseOrder) {
+        const candidatePo = await findAutoMatchingPurchaseOrder({
+            shopOwnerId,
+            supplierId: supplier._id,
+            items,
+            computedTotalPaise
+        });
+        if (candidatePo) {
+            resolvedPurchaseOrder = candidatePo;
+            wasAutoMatched = true;
+            flags.push({
+                code: "AUTO_MATCHED_PO",
+                severity: "info",
+                message: `Automatically matched with open Purchase Order ${candidatePo.orderNumber} based on matching supplier, items, quantities, and prices.`
+            });
+        }
+    }
+
     const poMatch = matchInvoiceAgainstPO({
         invoiceItems: items,
         computedTotalPaise,
         invoiceSupplierId: supplier._id,
-        purchaseOrder
+        purchaseOrder: resolvedPurchaseOrder
     });
     flags.push(...poMatch.discrepancies);
 
@@ -406,6 +459,8 @@ export const runVerificationEngine = async ({
         computedTotalPaise,
         totalMismatch,
         matchStatus: poMatch.matchStatus,
+        matchedPurchaseOrder: resolvedPurchaseOrder,
+        autoMatchedPo: wasAutoMatched,
         bankCheck,
         budgetCheck,
         requiresOwnerReview,

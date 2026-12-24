@@ -16,6 +16,7 @@ import {
   CreditCard,
   Mail,
   CheckCircle2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Pill from '../components/ui/Pill';
@@ -30,6 +31,7 @@ import {
   exportLogsToCSV,
   formatDateTime,
   formatINR,
+  formatShortDate,
   getLocalizedReason,
   maskAccount,
 } from '../utils/format';
@@ -131,9 +133,45 @@ export default function InvoicesPage() {
   const supplierPos = useMemo(
     () =>
       purchaseOrders.filter(
-        (po) => !invForm.supplierId || String(po.supplierIdValue) === String(invForm.supplierId)
+        (po) =>
+          !['completed', 'cancelled'].includes(po.orderStatus) &&
+          (!invForm.supplierId || String(po.supplierIdValue) === String(invForm.supplierId))
       ),
     [purchaseOrders, invForm.supplierId]
+  );
+
+  const selectedPo = useMemo(
+    () => supplierPos.find((po) => String(po.id) === String(invForm.purchaseOrderId)) || null,
+    [supplierPos, invForm.purchaseOrderId]
+  );
+
+  const activePaymentQueue = useMemo(
+    () => payments.filter((p) => !['success', 'cancelled'].includes(p.paymentStatus)),
+    [payments]
+  );
+
+  const completedPayments = useMemo(
+    () =>
+      payments
+        .filter((p) => p.paymentStatus === 'success')
+        .sort(
+          (a, b) =>
+            new Date(b.paidAt || b.updatedAt || b.createdAt || 0) -
+            new Date(a.paidAt || a.updatedAt || a.createdAt || 0)
+        )
+        .slice(0, 2),
+    [payments]
+  );
+
+  const pendingPurchaseOrders = useMemo(
+    () =>
+      purchaseOrders
+        .filter((po) => !['completed', 'cancelled'].includes(po.orderStatus))
+        .sort(
+          (a, b) =>
+            new Date(b.date || b.createdAt || 0) - new Date(a.date || a.createdAt || 0)
+        ),
+    [purchaseOrders]
   );
 
   if (isLoading) return <LoadingState label="Loading your invoices..." />;
@@ -271,6 +309,25 @@ export default function InvoicesPage() {
     }
   };
 
+  const handleCreateInvoiceFromPo = (po) => {
+    setInvFormError('');
+    setInvForm({
+      ...EMPTY_INVOICE_FORM(),
+      supplierId: String(po.supplierIdValue || ''),
+      purchaseOrderId: String(po.id),
+      items:
+        Array.isArray(po.items) && po.items.length > 0
+          ? po.items.map((it) => ({
+              productName: it.name,
+              quantity: String(it.qty),
+              unitPrice: String(it.unitPrice),
+            }))
+          : [{ productName: '', quantity: '1', unitPrice: '' }],
+    });
+    setShowCreateInvoice(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const formComputedTotal = invForm.items.reduce(
     (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
     0
@@ -383,22 +440,78 @@ export default function InvoicesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Purchase Order (optional)
+                  Purchase Order (auto-matches if left blank)
                 </label>
                 <select
                   value={invForm.purchaseOrderId}
                   onChange={(e) => setInvForm({ ...invForm, purchaseOrderId: e.target.value })}
                   className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
                 >
-                  <option value="">No Purchase Order</option>
-                  {supplierPos.map((po) => (
-                    <option key={po.id} value={po.id}>
-                      {po.poNumber} ({formatINR(po.totalAmount)})
-                    </option>
-                  ))}
+                  <option value="">Auto-match open PO (or No PO)</option>
+                  {supplierPos.map((po) => {
+                    const itemSummary = (po.items || [])
+                      .slice(0, 2)
+                      .map((it) => `${it.name} x ${it.qty}`)
+                      .join(', ');
+                    const moreCount = Math.max(0, (po.items || []).length - 2);
+                    return (
+                      <option key={po.id} value={po.id}>
+                        {po.poNumber} · {formatINR(po.totalAmount)}
+                        {itemSummary ? ` · ${itemSummary}${moreCount ? ` +${moreCount} more` : ''}` : ''}
+                        {po.date ? ` · ${formatShortDate(po.date)}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
+
+            {selectedPo && (
+              <div className="rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-black text-[#111111]">
+                      Selected PO: {selectedPo.poNumber} ({selectedPo.supplierName})
+                    </p>
+                    <p className="text-[#666666]">
+                      Status: {selectedPo.orderStatus} · Ordered {formatShortDate(selectedPo.date)} · Total{' '}
+                      <span className="font-bold text-[#111111]">{formatINR(selectedPo.totalAmount)}</span>
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setInvForm((prev) => ({
+                        ...prev,
+                        items: (selectedPo.items || []).map((it) => ({
+                          productName: it.name,
+                          quantity: String(it.qty),
+                          unitPrice: String(it.unitPrice),
+                        })),
+                      }))
+                    }
+                  >
+                    Fill items from PO
+                  </Button>
+                </div>
+                {Array.isArray(selectedPo.items) && selectedPo.items.length > 0 && (
+                  <div className="mt-2.5 space-y-1 rounded-lg border border-[#E4E4DF] bg-white p-2.5">
+                    {selectedPo.items.map((it, idx) => (
+                      <div key={idx} className="flex justify-between gap-2">
+                        <span className="font-bold text-[#111111]">
+                          {it.name} ({it.qty} × {formatINR(it.unitPrice)})
+                        </span>
+                        <span className="font-black text-[#111111] tabular-nums">
+                          {formatINR(it.total)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -645,8 +758,13 @@ export default function InvoicesPage() {
                 </div>
                 <p className="mt-1 text-xs text-[#666666]">
                   Invoice {lastVerification.invoice.invoiceNumber} ·{' '}
-                  {lastVerification.invoice.supplierName} ·{' '}
-                  {formatINR(lastVerification.invoice.amount)}
+                  {lastVerification.invoice.supplierName}
+                  {lastVerification.verification?.matchedPurchaseOrder?.orderNumber
+                    ? ` · PO ${lastVerification.verification.matchedPurchaseOrder.orderNumber}${
+                        lastVerification.verification?.autoMatchedPo ? ' (auto-matched)' : ''
+                      }`
+                    : ''}{' '}
+                  · {formatINR(lastVerification.invoice.amount)}
                 </p>
               </div>
             </div>
@@ -824,16 +942,16 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      {payments.length > 0 && (
+      {activePaymentQueue.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-black text-[#111111]">
-              Payment Queue (Mock Payment System)
+              Payment Queue (Awaiting Execution)
             </h2>
-            <Pill variant="white" size="sm">{payments.length}</Pill>
+            <Pill variant="yellow" size="sm">{activePaymentQueue.length}</Pill>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            {payments.map((pay) => (
+            {activePaymentQueue.map((pay) => (
               <Card key={pay.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
@@ -959,6 +1077,180 @@ export default function InvoicesPage() {
           </div>
         </div>
       )}
+
+      {completedPayments.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black text-[#111111]">
+              Recent Completed Payments (Slips &amp; Email Status)
+            </h2>
+            <Pill variant="white" size="sm">{completedPayments.length}</Pill>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {completedPayments.map((pay) => (
+              <Card key={pay.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <IconCircle icon={CheckCircle2} size="sm" />
+                    <div>
+                      <p className="text-base font-black text-[#111111]">
+                        {pay.supplierName || 'Supplier'}
+                      </p>
+                      <p className="text-xs text-[#666666]">
+                        {pay.invoiceNumber || pay.invoiceId}
+                        {pay.poNumber ? ` · ${pay.poNumber}` : ''} · Paid (Mock)
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                    {formatINR(pay.amount)}
+                  </p>
+                </div>
+
+                <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
+                  {pay.latestAttempt?.transactionReference && (
+                    <p className="font-bold text-[#111111]">
+                      Tx Ref: {pay.latestAttempt.transactionReference}
+                    </p>
+                  )}
+                  <p className="text-[#666666]">
+                    {pay.slipEmail?.status === 'sent'
+                      ? `Slip emailed to ${pay.slipEmail.recipient} (${pay.slipEmail.transportMode || 'smtp'})`
+                      : pay.slipEmail?.status === 'failed'
+                      ? `Email failed: ${pay.slipEmail.error || 'check SMTP configuration'}`
+                      : 'Slip email not sent yet'}
+                  </p>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() =>
+                      setModalState({ open: true, mode: 'receipt', invoice: pay })
+                    }
+                  >
+                    <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
+                    Payment Slip (PDF)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isSendingEmail}
+                    onClick={() => resendPaymentSlip(pay.id)}
+                  >
+                    <Mail className="h-3.5 w-3.5" strokeWidth={2} />
+                    {pay.slipEmail?.status === 'sent' ? 'Resend Email' : 'Email Slip'}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-black text-[#111111]">
+              Pending Purchase Orders
+            </h2>
+            <Pill variant="yellow" size="sm">{pendingPurchaseOrders.length}</Pill>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDrawerTab('pos');
+              setDrawerOpen(true);
+            }}
+          >
+            <FileSpreadsheet className="h-4 w-4" strokeWidth={2} />
+            Manage Orders
+          </Button>
+        </div>
+
+        {pendingPurchaseOrders.length === 0 ? (
+          <Card className="p-5">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-bold text-[#111111]">
+                  No pending purchase orders
+                </p>
+                <p className="text-xs text-[#666666]">
+                  All purchase orders are completed or cancelled. Create a new order to track incoming supplier bills.
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDrawerTab('pos');
+                  setDrawerOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.2} />
+                New Purchase Order
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {pendingPurchaseOrders.map((po) => (
+              <Card key={po.id} className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <IconCircle icon={FileSpreadsheet} size="sm" />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-black text-[#111111]">{po.poNumber}</p>
+                        <Pill variant="white" size="sm">
+                          {(po.orderStatus || 'pending').replace(/_/g, ' ')}
+                        </Pill>
+                      </div>
+                      <p className="text-xs text-[#666666]">
+                        {po.supplierName || 'Supplier'} · Ordered {formatShortDate(po.date)}
+                        {po.expectedDeliveryDate
+                          ? ` · Due ${formatShortDate(po.expectedDeliveryDate)}`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                    {formatINR(po.totalAmount)}
+                  </p>
+                </div>
+
+                {Array.isArray(po.items) && po.items.length > 0 && (
+                  <div className="mt-3 space-y-1 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
+                    {po.items.map((it, idx) => (
+                      <div key={idx} className="flex justify-between gap-2">
+                        <span className="font-bold text-[#111111]">
+                          {it.name} ({it.qty} × {formatINR(it.unitPrice)})
+                        </span>
+                        <span className="font-black text-[#111111] tabular-nums">
+                          {formatINR(it.total)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleCreateInvoiceFromPo(po)}
+                  >
+                    <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
+                    Create Invoice from PO
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Card id="budget" className="p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

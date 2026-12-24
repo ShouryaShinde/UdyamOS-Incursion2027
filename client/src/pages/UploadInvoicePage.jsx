@@ -20,7 +20,7 @@ import IconCircle from '../components/ui/IconCircle';
 import { LoadingState } from '../components/ui/StateViews';
 import { extractInvoiceOCR, uploadInvoice } from '../services/api';
 import { useAppData } from '../context/AppDataContext';
-import { formatINR } from '../utils/format';
+import { formatINR, formatShortDate } from '../utils/format';
 
 const STEPS = [
   { num: 1, label: 'Upload' },
@@ -477,25 +477,34 @@ export default function UploadInvoicePage() {
               </div>
               <div>
                 <label className="mb-1 block font-bold text-[#111111]">
-                  Purchase Order (optional)
+                  Purchase Order (auto-matches if left blank)
                 </label>
                 <select
                   value={selectedPoId}
                   onChange={(e) => setSelectedPoId(e.target.value)}
                   className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
                 >
-                  <option value="">No PO linked</option>
+                  <option value="">Auto-match open PO (or No PO)</option>
                   {purchaseOrders
                     .filter(
                       (po) =>
-                        !selectedSupplierId ||
-                        String(po.supplierIdValue) === String(selectedSupplierId)
+                        !['completed', 'cancelled'].includes(po.orderStatus) &&
+                        (!selectedSupplierId ||
+                          String(po.supplierIdValue) === String(selectedSupplierId))
                     )
-                    .map((po) => (
-                      <option key={po.id} value={po.id}>
-                        {po.poNumber} ({formatINR(po.totalAmount)})
-                      </option>
-                    ))}
+                    .map((po) => {
+                      const summary = (po.items || [])
+                        .slice(0, 2)
+                        .map((it) => `${it.name} x ${it.qty}`)
+                        .join(', ');
+                      return (
+                        <option key={po.id} value={po.id}>
+                          {po.poNumber} · {formatINR(po.totalAmount)}
+                          {summary ? ` · ${summary}` : ''}
+                          {po.date ? ` · ${formatShortDate(po.date)}` : ''}
+                        </option>
+                      );
+                    })}
                 </select>
               </div>
               <div>

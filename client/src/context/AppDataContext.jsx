@@ -225,20 +225,28 @@ export function AppDataProvider({ children }) {
     async (paymentId, options = {}) => {
       try {
         const res = await executePayment(paymentId, options);
-        const [invRes, payRes, budRes] = await Promise.allSettled([
+        const [invRes, payRes, budRes, poRes] = await Promise.allSettled([
           getInvoices(),
           getPayments(),
           getBudget(),
+          getPurchaseOrders(),
         ]);
         if (invRes.status === 'fulfilled') setInvoices(invRes.value);
         if (payRes.status === 'fulfilled') setPayments(payRes.value);
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
 
         if (res.attempt?.status === 'success') {
-          const emailNote = res.emailResult?.sent
-            ? ` Slip emailed to ${res.emailResult.recipient}.`
-            : '';
-          showToast(`Mock payment confirmed!${emailNote}`);
+          if (res.emailResult?.sent) {
+            showToast(`Mock payment confirmed! Slip emailed to ${res.emailResult.recipient}.`);
+          } else {
+            showToast(
+              `Mock payment confirmed, but email was not sent: ${
+                res.emailResult?.error || 'check SMTP configuration'
+              }`,
+              'error'
+            );
+          }
         } else if (res.attempt?.status === 'failed') {
           showToast('Mock payment failed and budget reservation released.', 'error');
         } else {
@@ -274,14 +282,16 @@ export function AppDataProvider({ children }) {
           resolvedStatus,
           failureReason
         );
-        const [invRes, payRes, budRes] = await Promise.allSettled([
+        const [invRes, payRes, budRes, poRes] = await Promise.allSettled([
           getInvoices(),
           getPayments(),
           getBudget(),
+          getPurchaseOrders(),
         ]);
         if (invRes.status === 'fulfilled') setInvoices(invRes.value);
         if (payRes.status === 'fulfilled') setPayments(payRes.value);
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
         showToast(
           resolvedStatus === 'success'
             ? 'Attempt reconciled as paid.'
@@ -305,11 +315,13 @@ export function AppDataProvider({ children }) {
         showToast(
           res.emailResult?.sent
             ? `Payment slip emailed to ${res.emailResult.recipient}.`
-            : 'Could not send payment slip email.',
+            : res.emailResult?.error || 'Could not send payment slip email.',
           res.emailResult?.sent ? 'success' : 'error'
         );
         return res;
       } catch (err) {
+        const list = await getPayments().catch(() => null);
+        if (list) setPayments(list);
         showToast(err?.message || 'Could not send payment slip email.', 'error');
         throw err;
       }

@@ -29,12 +29,9 @@ const EMPTY_SUPPLIER = {
 };
 
 const EMPTY_PO = {
-  orderNumber: '',
   supplierId: '',
   expectedDeliveryDate: '',
-  productName: '',
-  quantity: '',
-  unitPrice: '',
+  items: [{ productName: '', quantity: '1', unitPrice: '' }],
 };
 
 export default function MasterDataDrawer({
@@ -105,20 +102,25 @@ export default function MasterDataDrawer({
   const handleSubmitPo = async (e) => {
     e.preventDefault();
     setFormError('');
-    const quantity = Number(poForm.quantity) || 0;
-    const unitPrice = Number(poForm.unitPrice) || 0;
-    if (!poForm.orderNumber.trim() || !poForm.supplierId || !poForm.productName.trim() || quantity <= 0) {
-      setFormError('Order number, supplier, item name, and positive quantity are required.');
+    const cleanItems = poForm.items
+      .map((it) => ({
+        productName: it.productName.trim(),
+        quantity: Number(it.quantity) || 0,
+        unitPrice: Number(it.unitPrice) || 0,
+      }))
+      .filter((it) => it.productName && it.quantity > 0);
+
+    if (!poForm.supplierId || cleanItems.length === 0) {
+      setFormError('Supplier and at least one item with positive quantity are required.');
       return;
     }
 
     setIsSaving(true);
     try {
       await onAddPo({
-        orderNumber: poForm.orderNumber.trim().toUpperCase(),
         supplierId: poForm.supplierId,
         expectedDeliveryDate: poForm.expectedDeliveryDate || undefined,
-        items: [{ productName: poForm.productName.trim(), quantity, unitPrice }],
+        items: cleanItems,
       });
       setPoForm(EMPTY_PO);
       setShowAddForm(false);
@@ -314,58 +316,99 @@ export default function MasterDataDrawer({
                 </form>
               ) : (
                 <form onSubmit={handleSubmitPo} className="space-y-3">
-                  <p className="text-sm font-black text-[#111111]">New purchase order</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      required
-                      placeholder="Order number *"
-                      value={poForm.orderNumber}
-                      onChange={(e) => setPoForm({ ...poForm, orderNumber: e.target.value })}
-                      className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm uppercase focus:border-[#111111] focus:outline-none"
-                    />
-                    <select
-                      required
-                      value={poForm.supplierId}
-                      onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
-                      className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
-                    >
-                      <option value="">Select supplier *</option>
-                      {suppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-black text-[#111111]">New purchase order</p>
+                    <Pill variant="yellow" size="sm">Order # Auto-generated</Pill>
                   </div>
-                  <input
+                  <select
                     required
-                    placeholder="Item name *"
-                    value={poForm.productName}
-                    onChange={(e) => setPoForm({ ...poForm, productName: e.target.value })}
+                    value={poForm.supplierId}
+                    onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      required
-                      type="number"
-                      min="0.01"
-                      step="any"
-                      placeholder="Quantity *"
-                      value={poForm.quantity}
-                      onChange={(e) => setPoForm({ ...poForm, quantity: e.target.value })}
-                      className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums focus:border-[#111111] focus:outline-none"
-                    />
-                    <input
-                      required
-                      type="number"
-                      min="0"
-                      step="any"
-                      placeholder="Unit price (₹) *"
-                      value={poForm.unitPrice}
-                      onChange={(e) => setPoForm({ ...poForm, unitPrice: e.target.value })}
-                      className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums focus:border-[#111111] focus:outline-none"
-                    />
+                  >
+                    <option value="">Select supplier *</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#666666]">Order items</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPoForm((prev) => ({
+                            ...prev,
+                            items: [...prev.items, { productName: '', quantity: '1', unitPrice: '' }],
+                          }))
+                        }
+                        className="cursor-pointer text-xs font-bold text-[#111111] underline"
+                      >
+                        + Add item
+                      </button>
+                    </div>
+                    {poForm.items.map((item, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2">
+                        <input
+                          required
+                          placeholder="Item name *"
+                          value={item.productName}
+                          onChange={(e) => {
+                            const next = [...poForm.items];
+                            next[idx] = { ...next[idx], productName: e.target.value };
+                            setPoForm({ ...poForm, items: next });
+                          }}
+                          className="col-span-5 min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                        />
+                        <input
+                          required
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          placeholder="Qty *"
+                          value={item.quantity}
+                          onChange={(e) => {
+                            const next = [...poForm.items];
+                            next[idx] = { ...next[idx], quantity: e.target.value };
+                            setPoForm({ ...poForm, items: next });
+                          }}
+                          className="col-span-3 min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-2.5 text-xs tabular-nums focus:border-[#111111] focus:outline-none"
+                        />
+                        <input
+                          required
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Rate (₹) *"
+                          value={item.unitPrice}
+                          onChange={(e) => {
+                            const next = [...poForm.items];
+                            next[idx] = { ...next[idx], unitPrice: e.target.value };
+                            setPoForm({ ...poForm, items: next });
+                          }}
+                          className="col-span-3 min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-2.5 text-xs tabular-nums focus:border-[#111111] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={poForm.items.length === 1}
+                          onClick={() =>
+                            setPoForm((prev) => ({
+                              ...prev,
+                              items: prev.items.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="col-span-1 flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white text-[#666666] disabled:opacity-40"
+                          aria-label="Remove PO item"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
+
                   <div>
                     <label className="mb-1 block text-xs font-bold text-[#666666]">
                       Expected delivery date (optional)
@@ -382,7 +425,13 @@ export default function MasterDataDrawer({
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-sm font-black text-[#111111] tabular-nums">
                       Total:{' '}
-                      {formatINR((Number(poForm.quantity) || 0) * (Number(poForm.unitPrice) || 0))}
+                      {formatINR(
+                        poForm.items.reduce(
+                          (sum, it) =>
+                            sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+                          0
+                        )
+                      )}
                     </span>
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" onClick={() => setShowAddForm(false)}>
@@ -509,8 +558,11 @@ export default function MasterDataDrawer({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-black text-[#111111]">{po.poNumber}</span>
-                          <Pill variant={po.status === 'MATCHED' ? 'yellow' : 'white'} size="sm">
-                            {po.status === 'MATCHED' ? 'Matched' : po.status || 'Open'}
+                          <Pill
+                            variant={po.orderStatus === 'completed' ? 'dark' : 'yellow'}
+                            size="sm"
+                          >
+                            {(po.orderStatus || po.status || 'pending').replace(/_/g, ' ')}
                           </Pill>
                         </div>
                         <p className="mt-1 truncate text-xs font-bold text-[#666666]">

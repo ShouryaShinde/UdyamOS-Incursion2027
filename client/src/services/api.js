@@ -151,6 +151,7 @@ function normalizePurchaseOrder(po) {
     supplierName: supplierObj?.name || po.supplierName || '',
     totalAmount:
       po.totalAmountPaise !== undefined ? fromPaise(po.totalAmountPaise) : Number(po.totalAmount) || 0,
+    orderStatus: po.orderStatus || 'pending',
     status: po.orderStatus === 'completed' ? 'MATCHED' : po.orderStatus || po.status || 'pending',
     date: po.orderDate || po.date || po.createdAt,
     items,
@@ -467,8 +468,9 @@ export async function getPurchaseOrders() {
 
 export async function createPurchaseOrder(po) {
   try {
+    const rawOrderNumber = (po.orderNumber || po.poNumber || '').trim();
     const body = {
-      orderNumber: po.orderNumber || po.poNumber,
+      ...(rawOrderNumber ? { orderNumber: rawOrderNumber } : {}),
       supplierId: po.supplierId,
       ...(po.expectedDeliveryDate ? { expectedDeliveryDate: po.expectedDeliveryDate } : {}),
       productList: (po.productList || po.items || []).map((it) => ({
@@ -615,6 +617,32 @@ export async function getPaymentSlip(paymentId) {
   } catch (err) {
     logApiError(`GET /payments/${paymentId}/slip`, err);
     throw extractApiError(err);
+  }
+}
+
+export async function downloadPaymentSlipPdf(paymentId, invoiceNumber = 'payment') {
+  try {
+    const res = await apiClient.get(`/payments/${paymentId}/slip`, {
+      params: { format: 'pdf' },
+      responseType: 'blob',
+    });
+
+    const safeInv = String(invoiceNumber || paymentId)
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, '-');
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `payment-slip-${safeInv}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch (err) {
+    logApiError(`GET /payments/${paymentId}/slip?format=pdf`, err);
+    throw extractApiError(err, 'Could not download payment slip PDF.');
   }
 }
 

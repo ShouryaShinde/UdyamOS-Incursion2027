@@ -26,7 +26,7 @@ const poStatusEnum = z.enum([
 ]);
 
 const createPOSchema = z.object({
-    orderNumber: z.string().trim().min(1, "Order number is required"),
+    orderNumber: z.string().trim().min(1).optional(),
     supplierId: objectIdSchema,
     productList: z.array(lineItemSchema).min(1, "At least one order item is required"),
     orderDate: z.string().datetime({ offset: true }).or(z.string().date()).optional(),

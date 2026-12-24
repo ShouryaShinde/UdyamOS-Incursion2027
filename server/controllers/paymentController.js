@@ -10,7 +10,10 @@ import {
     loadPaymentSlipContext,
     reconcileUnknownAttempt
 } from "../services/mockPaymentService.js";
-import { formatPaymentSlipText } from "../services/paymentSlipService.js";
+import {
+    formatPaymentSlipText,
+    generatePaymentSlipPdfBuffer
+} from "../services/paymentSlipService.js";
 import { verifySupplierAndBankDetails } from "../services/verificationEngine.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -368,7 +371,7 @@ export const reconcilePaymentAttempt = asyncHandler(async (req, res) => {
 });
 
 /**
- * Returns the generated Payment Slip (JSON or downloadable .txt via ?format=txt).
+ * Returns the generated Payment Slip (JSON, PDF via ?format=pdf, or .txt via ?format=txt).
  */
 export const getPaymentSlip = asyncHandler(async (req, res) => {
     const ctx = await loadPaymentSlipContext({
@@ -377,11 +380,22 @@ export const getPaymentSlip = asyncHandler(async (req, res) => {
         user: req.user
     });
 
+    const safeInv = String(ctx.slip.invoiceNumber || ctx.slip.slipNumber)
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, "-");
+
+    if (req.query?.format === "pdf") {
+        const pdfBuffer = await generatePaymentSlipPdfBuffer(ctx.slip);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="payment-slip-${safeInv}.pdf"`
+        );
+        return res.status(200).send(pdfBuffer);
+    }
+
     if (req.query?.format === "txt") {
         const text = formatPaymentSlipText(ctx.slip);
-        const safeInv = String(ctx.slip.invoiceNumber || ctx.slip.slipNumber)
-            .toLowerCase()
-            .replace(/[^a-z0-9-_]/g, "-");
         res.setHeader("Content-Type", "text/plain; charset=utf-8");
         res.setHeader(
             "Content-Disposition",

@@ -23,7 +23,12 @@ export function formatIndianNumber(amount) {
 export function maskAccount(accountNumber = '') {
   const clean = String(accountNumber || '').replace(/\s+/g, '');
   if (!clean) return '—';
-  if (clean.length <= 4) return `****${clean}`;
+  // Avoid double-masking strings already masked by the backend (e.g. "****" or "XXXXXXXX5151")
+  if (/^[*X]+$/.test(clean)) return clean;
+  if (/^[*X]+([^*X]{1,4})$/.test(clean)) {
+    return `****${clean.replace(/^[*X]+/, '')}`;
+  }
+  if (clean.length <= 4) return '*'.repeat(clean.length);
   return `****${clean.slice(-4)}`;
 }
 
@@ -142,53 +147,83 @@ export function downloadSummaryReport(invoices, budget, reserved) {
 
 export function downloadReceiptSummary(invoice, payerOverride = null) {
   if (!invoice) return;
-  const safeName = String(invoice.invoiceNumber || invoice.id || 'payout')
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]/g, '');
 
   const payer = invoice.payerDetails || payerOverride || {};
   const payee = invoice.payeeDetails || {};
+  const esc = (v) =>
+    String(v ?? '—')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
 
-  const lines = [
-    'UdyamOS — Official Payment Slip (Mock Payment Mode)',
-    '================================================',
-    `Status            : ${invoice.paymentStatus || invoice.decision || 'N/A'}`,
-    `Payment Mode      : Mock Payment System (${invoice.paymentMode || 'mock'})`,
-    `Transaction Ref   : ${invoice.latestAttempt?.transactionReference || invoice.transactionReference || 'N/A'}`,
-    `Date & Time       : ${formatDateTime(invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt)}`,
-    '------------------------------------------------',
-    'PAID FROM (SHOP OWNER):',
-    `Shop / Business   : ${payer.shopName || 'N/A'}`,
-    `Account Holder    : ${payer.accountHolderName || 'N/A'}`,
-    `Bank              : ${payer.bankName || 'N/A'}`,
-    `Account Number    : ${maskAccount(payer.accountNumber)}`,
-    `IFSC Code         : ${payer.ifscCode || 'N/A'}`,
-    `UPI ID            : ${payer.upiId || 'N/A'}`,
-    '------------------------------------------------',
-    'PAID TO (SUPPLIER):',
-    `Supplier          : ${invoice.supplierName || 'N/A'}`,
-    `Account Holder    : ${payee.accountHolderName || invoice.supplierName || 'N/A'}`,
-    `GSTIN             : ${invoice.gstin || 'N/A'}`,
-    `Invoice Number    : ${invoice.invoiceNumber || 'N/A'}`,
-    `PO Reference      : ${invoice.poNumber || 'N/A'}`,
-    `Amount            : ${formatINR(invoice.amount)}`,
-    `Beneficiary Bank  : ${payee.bankName || invoice.bankName || 'N/A'}`,
-    `Account Number    : ${maskAccount(payee.accountNumber || invoice.bankAccount)}`,
-    `IFSC Code         : ${payee.ifscCode || invoice.ifsc || 'N/A'}`,
-    `Decision Reason   : ${invoice.reason?.en || invoice.plainReason || ''}`,
-    '================================================',
-    'UdyamOS — Your Business, Simplified.',
-  ];
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>UdyamOS Payment Slip - ${esc(invoice.invoiceNumber)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 32px; color: #111; background: #fff; }
+    .card { max-width: 680px; margin: 0 auto; border: 1px solid #e4e4df; border-radius: 12px; overflow: hidden; }
+    .header { background: #ffc914; padding: 20px 24px; border-bottom: 4px solid #111; display: flex; justify-content: space-between; align-items: center; }
+    .title { font-size: 20px; font-weight: 800; margin: 0; }
+    .sub { font-size: 11px; font-weight: 700; letter-spacing: 1px; margin: 4px 0 0; }
+    .badge { background: #111; color: #ffc914; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .body { padding: 20px 24px; }
+    .hero { background: #f5f6f1; border: 1px solid #e4e4df; border-radius: 10px; padding: 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .amount { font-size: 24px; font-weight: 800; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .box { background: #f5f6f1; border: 1px solid #e4e4df; border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.5; }
+    .label { font-size: 10px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: 0.8px; }
+    .footer { border-top: 1px solid #e4e4df; padding: 12px 24px; font-size: 11px; color: #666; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <p class="title">UdyamOS</p>
+        <p class="sub">OFFICIAL PAYMENT SLIP · MOCK PAYMENT SYSTEM</p>
+      </div>
+      <span class="badge">${esc(String(invoice.paymentStatus || invoice.decision || 'PENDING').toUpperCase())}</span>
+    </div>
+    <div class="body">
+      <div class="hero">
+        <div>
+          <div class="label">Invoice #</div>
+          <div style="font-weight:700;margin-top:2px;">${esc(invoice.invoiceNumber)}</div>
+          <div style="font-size:11px;color:#666;margin-top:4px;">Ref: ${esc(invoice.latestAttempt?.transactionReference || invoice.transactionReference || 'Pending')}</div>
+        </div>
+        <div class="amount">${esc(formatINR(invoice.amount))}</div>
+      </div>
+      <div class="grid">
+        <div class="box">
+          <div class="label">Paid From (Shop Owner)</div>
+          <div style="font-weight:700;font-size:13px;margin-top:4px;">${esc(payer.shopName || 'Shop Owner')}</div>
+          <div>Holder: ${esc(payer.accountHolderName)}</div>
+          <div>${esc(payer.bankName)} · ${esc(maskAccount(payer.accountNumber))}</div>
+          <div>IFSC: ${esc(payer.ifscCode)}</div>
+        </div>
+        <div class="box">
+          <div class="label">Paid To (Supplier)</div>
+          <div style="font-weight:700;font-size:13px;margin-top:4px;">${esc(invoice.supplierName)}</div>
+          <div>Holder: ${esc(payee.accountHolderName || invoice.supplierName)}</div>
+          <div>${esc(payee.bankName || invoice.bankName)} · ${esc(maskAccount(payee.accountNumber || invoice.bankAccount))}</div>
+          <div>IFSC: ${esc(payee.ifscCode || invoice.ifsc)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="footer">Generated by UdyamOS — Synthetic / Mock Payment Confirmation</div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `payment-slip-${safeName}.txt`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
+  const printWin = window.open('', '_blank', 'width=820,height=720');
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
+  }
 }
 
 export function getLocalizedReason(invoice, lang) {
