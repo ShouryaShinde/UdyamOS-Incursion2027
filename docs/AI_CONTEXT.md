@@ -10,10 +10,9 @@ shop owner process supplier invoices, compare them with purchase orders,
 verify supplier payment details, enforce a weekly payment budget, and
 execute approved payments in a controlled test environment.
 
-The system uses synthetic suppliers, synthetic invoices, dummy payee
-details, and RazorpayX Test Mode / mock payment execution with test data
-only. It must not initiate real bank transfers or handle real banking
-credentials.
+The system uses synthetic suppliers, synthetic invoices, dummy payer and
+payee details, and mock payment execution with test data only. It must
+not initiate real bank transfers or handle real banking credentials.
 
 ## 2. Core Problem
 
@@ -114,14 +113,16 @@ controls and owner approval for unusual cases.
 
 ### Payment execution
 
--   Use RazorpayX Test Mode / mock payment mode only (with dummy payee and
-    supplier bank details).
+-   Use mock payment mode only (with dummy shop-owner payer and supplier
+    payee bank details).
 -   Separate the overall payment record from individual execution
     attempts.
 -   Use a unique idempotency key for each attempt.
 -   Do not blindly retry an attempt whose result is unknown; reconcile
     its status first.
 -   Keep approval status separate from payment execution status.
+-   Generate a downloadable payment slip with Shop Owner and Supplier
+    details and email it to the supplier on confirmed payment success.
 
 ### Auditability
 
@@ -238,8 +239,7 @@ The eight collections are:
 8.  AuditLog
 
 Remaining integration work covers plugging in structured LLM invoice
-extraction output and wiring RazorpayX Test Mode payout execution onto
-`Payment` and `PaymentAttempt`.
+extraction JSON into the verification and payment pipeline.
 
 ## 10. Development Principles
 

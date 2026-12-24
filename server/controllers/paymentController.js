@@ -4,6 +4,13 @@ import PaymentAttempt from "../models/PaymentAttempt.js";
 import Supplier from "../models/Supplier.js";
 import { recordAuditLog } from "../services/auditService.js";
 import { releaseBudgetAtomic, reserveBudgetAtomic } from "../services/budgetService.js";
+import {
+    dispatchAndRecordSlipEmail,
+    executeMockPayment,
+    loadPaymentSlipContext,
+    reconcileUnknownAttempt
+} from "../services/mockPaymentService.js";
+import { formatPaymentSlipText } from "../services/paymentSlipService.js";
 import { verifySupplierAndBankDetails } from "../services/verificationEngine.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -20,22 +27,63 @@ export const listPayments = asyncHandler(async (req, res) => {
     if (supplierId) filter.supplierId = supplierId;
 
     const payments = await Payment.find(filter)
-        .populate("invoiceId", "invoiceNumber totalAmountPaise dueDate matchStatus")
-        .populate("supplierId", "name email isVerified")
+        .populate({
+            path: "invoiceId",
+            select: "invoiceNumber totalAmountPaise dueDate matchStatus purchaseOrderId",
+            populate: { path: "purchaseOrderId", select: "orderNumber" }
+        })
+        .populate("supplierId", "name email gstin isVerified")
         .sort({ createdAt: -1 });
+
+    const paymentIds = payments.map((p) => p._id);
+    const allAttempts = paymentIds.length
+        ? await PaymentAttempt.find({ paymentId: { $in: paymentIds } }).sort({
+              attemptNumber: -1
+          })
+        : [];
+
+    const latestAttemptByPayment = new Map();
+    for (const att of allAttempts) {
+        const key = String(att.paymentId);
+        if (!latestAttemptByPayment.has(key)) {
+            latestAttemptByPayment.set(key, att);
+        }
+    }
+
+    const enrichedPayments = payments.map((p) => {
+        const sanitized = sanitizePayment(p);
+        const latest = latestAttemptByPayment.get(String(p._id)) || null;
+        return {
+            ...sanitized,
+            latestAttempt: latest
+                ? {
+                      _id: latest._id,
+                      attemptNumber: latest.attemptNumber,
+                      status: latest.status,
+                      transactionReference: latest.transactionReference,
+                      failureReason: latest.failureReason,
+                      completedAt: latest.completedAt
+                  }
+                : null
+        };
+    });
 
     res.status(200).json({
         success: true,
-        count: payments.length,
-        payments: payments.map(sanitizePayment)
+        count: enrichedPayments.length,
+        payments: enrichedPayments
     });
 });
 
 export const getPaymentById = asyncHandler(async (req, res) => {
     const shopOwnerId = req.user._id;
     const payment = await Payment.findOne({ _id: req.params.id, shopOwnerId })
-        .populate("invoiceId", "invoiceNumber totalAmountPaise dueDate matchStatus paymentStatus")
-        .populate("supplierId", "name email isVerified");
+        .populate({
+            path: "invoiceId",
+            select: "invoiceNumber totalAmountPaise dueDate matchStatus paymentStatus purchaseOrderId",
+            populate: { path: "purchaseOrderId", select: "orderNumber" }
+        })
+        .populate("supplierId", "name email gstin isVerified");
 
     if (!payment) {
         throw new AppError(404, "Payment not found");
@@ -221,8 +269,6 @@ export const cancelPayment = asyncHandler(async (req, res) => {
     }
 
     const updatedPayment = await runWithOptionalTransaction(async (session) => {
-        // Release reservation only if funds are still reserved (pending & approved/not_required).
-        // If paymentStatus === 'failed', reservation should already have been released on definitive failure.
         if (
             payment.paymentStatus === "pending" &&
             ["approved", "not_required"].includes(payment.approvalStatus)
@@ -262,5 +308,122 @@ export const cancelPayment = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         payment: sanitizePayment(updatedPayment)
+    });
+});
+
+/**
+ * Executes a mock payment attempt for an approved Payment, commits reserved budget,
+ * generates a Payment Slip, and emails it to the supplier.
+ */
+export const executePayment = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
+    const idempotencyKey =
+        req.get("Idempotency-Key") || req.body?.idempotencyKey || null;
+    const { simulateOutcome = "success", failureReason = null } = req.body || {};
+
+    const result = await executeMockPayment({
+        paymentId: req.params.id,
+        shopOwnerId,
+        actorId: shopOwnerId,
+        user: req.user,
+        idempotencyKey,
+        simulateOutcome,
+        failureReason
+    });
+
+    res.status(result.idempotentReplay ? 200 : 201).json({
+        success: true,
+        idempotentReplay: result.idempotentReplay,
+        payment: sanitizePayment(result.payment),
+        attempt: result.attempt,
+        slip: result.slip,
+        emailResult: result.emailResult
+    });
+});
+
+/**
+ * Reconciles an `unknown` PaymentAttempt to `success` or `failed`.
+ */
+export const reconcilePaymentAttempt = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
+    const { resolvedStatus, failureReason = null } = req.body;
+
+    const result = await reconcileUnknownAttempt({
+        paymentId: req.params.id,
+        attemptId: req.params.attemptId,
+        shopOwnerId,
+        actorId: shopOwnerId,
+        user: req.user,
+        resolvedStatus,
+        failureReason
+    });
+
+    res.status(200).json({
+        success: true,
+        payment: sanitizePayment(result.payment),
+        attempt: result.attempt,
+        slip: result.slip,
+        emailResult: result.emailResult
+    });
+});
+
+/**
+ * Returns the generated Payment Slip (JSON or downloadable .txt via ?format=txt).
+ */
+export const getPaymentSlip = asyncHandler(async (req, res) => {
+    const ctx = await loadPaymentSlipContext({
+        paymentId: req.params.id,
+        shopOwnerId: req.user._id,
+        user: req.user
+    });
+
+    if (req.query?.format === "txt") {
+        const text = formatPaymentSlipText(ctx.slip);
+        const safeInv = String(ctx.slip.invoiceNumber || ctx.slip.slipNumber)
+            .toLowerCase()
+            .replace(/[^a-z0-9-_]/g, "-");
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="payment-slip-${safeInv}.txt"`
+        );
+        return res.status(200).send(text);
+    }
+
+    return res.status(200).json({
+        success: true,
+        slip: ctx.slip,
+        emailStatus: ctx.payment.slipEmail || null
+    });
+});
+
+/**
+ * Sends or resends the Payment Slip email to the supplier's email address.
+ */
+export const sendPaymentSlip = asyncHandler(async (req, res) => {
+    const ctx = await loadPaymentSlipContext({
+        paymentId: req.params.id,
+        shopOwnerId: req.user._id,
+        user: req.user
+    });
+
+    if (ctx.payment.paymentStatus !== "success") {
+        throw new AppError(
+            409,
+            "Payment slip can only be emailed after payment execution succeeds"
+        );
+    }
+
+    const emailResult = await dispatchAndRecordSlipEmail({
+        payment: ctx.payment,
+        slip: ctx.slip,
+        recipientEmail: ctx.supplier?.email
+    });
+
+    res.status(emailResult.sent ? 200 : 502).json({
+        success: emailResult.sent,
+        slip: ctx.slip,
+        emailResult,
+        payment: sanitizePayment(ctx.payment)
     });
 });

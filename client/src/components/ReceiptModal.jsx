@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   XCircle,
   Download,
+  Mail,
 } from 'lucide-react';
 import Button from './ui/Button';
 import IconCircle from './ui/IconCircle';
@@ -16,7 +17,13 @@ import {
   maskAccount,
 } from '../utils/format';
 
-export default function ReceiptModal({ modalState, onClose, lang }) {
+export default function ReceiptModal({
+  modalState,
+  onClose,
+  lang,
+  onSendSlipEmail,
+  isSendingEmail = false,
+}) {
   const { user } = useAuth();
   const { open, mode, invoice } = modalState;
   if (!open || !invoice) return null;
@@ -41,6 +48,12 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
   };
 
   const payee = invoice.payeeDetails || {};
+  const txRef =
+    invoice.latestAttempt?.transactionReference ||
+    invoice.transactionReference ||
+    'Mock Payment Pending';
+  const slipEmail = invoice.slipEmail || null;
+  const isSettled = invoice.paymentStatus === 'success' || invoice.decision === 'PAID';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/45 p-4">
@@ -52,7 +65,7 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
         <div className="flex items-center justify-between border-b border-[#E4E4DF] bg-[#FFC914] px-5 py-4 text-[#111111]">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]">
-              {mode === 'receipt' ? 'Payment Slip' : 'Bill Checks'}
+              {mode === 'receipt' ? 'Payment Slip (Mock)' : 'Bill Checks'}
             </p>
             <h3 className="text-lg font-black text-[#111111]">
               {invoice.invoiceNumber}
@@ -75,19 +88,37 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
                 <IconCircle icon={CheckCircle2} size="md" />
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-[#666666]">
-                    {invoice.paymentStatus === 'success' || invoice.decision === 'PAID'
-                      ? 'Paid'
-                      : invoice.paymentStatus || invoice.decision || 'Approved'}
+                    {isSettled ? 'Paid (Mock)' : invoice.paymentStatus || invoice.decision || 'Approved'}
                   </p>
-                  <p className="text-xs font-bold text-[#111111]">
-                    {invoice.razorpayPayoutId || 'RazorpayX Test Mode'}
-                  </p>
+                  <p className="text-xs font-bold text-[#111111]">{txRef}</p>
                 </div>
               </div>
               <p className="text-2xl font-black text-[#111111] tabular-nums">
                 {formatINR(invoice.amount)}
               </p>
             </div>
+
+            {slipEmail && (
+              <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#FFF4C2] px-3.5 py-2.5 text-xs text-[#111111]">
+                <p className="font-bold">
+                  {slipEmail.status === 'sent'
+                    ? `Slip emailed to ${slipEmail.recipient} (${slipEmail.transportMode || 'email'})`
+                    : slipEmail.status === 'failed'
+                    ? `Slip email failed: ${slipEmail.error || 'unknown error'}`
+                    : 'Slip email not sent yet'}
+                </p>
+                {slipEmail.previewUrl && (
+                  <a
+                    href={slipEmail.previewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block font-bold underline"
+                  >
+                    Open email preview
+                  </a>
+                )}
+              </div>
+            )}
 
             <div className="mt-4 rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5 text-xs">
               <p className="text-[11px] font-black uppercase tracking-wider text-[#666666]">
@@ -114,6 +145,12 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
                   {invoice.supplierName || payee.accountHolderName || '—'}
                 </dd>
               </div>
+              {invoice.supplierEmail && (
+                <div className="flex justify-between gap-2 px-4 py-3">
+                  <dt className="text-[#666666]">Supplier Email</dt>
+                  <dd className="font-bold text-[#111111]">{invoice.supplierEmail}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-2 px-4 py-3">
                 <dt className="text-[#666666]">Beneficiary Bank</dt>
                 <dd className="font-bold text-[#111111]">
@@ -145,7 +182,18 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
               </div>
             </dl>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {isSettled && onSendSlipEmail && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isSendingEmail}
+                  onClick={() => onSendSlipEmail(invoice)}
+                >
+                  <Mail className="h-4 w-4" strokeWidth={2} />
+                  {isSendingEmail ? 'Emailing...' : 'Email Supplier'}
+                </Button>
+              )}
               <Button
                 variant="primary"
                 size="sm"

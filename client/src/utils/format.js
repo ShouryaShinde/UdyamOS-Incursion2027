@@ -62,7 +62,7 @@ export function exportLogsToCSV(invoices) {
     'Amount (INR)',
     'Decision',
     'Plain-Language Reason',
-    'Razorpay Test Ref',
+    'Transaction Ref',
   ];
 
   const escapeCsv = (value) => {
@@ -78,7 +78,7 @@ export function exportLogsToCSV(invoices) {
     inv.amount ?? 0,
     inv.decision || '',
     inv.reason?.en || inv.plainReason || '',
-    inv.razorpayPayoutId || 'N/A',
+    inv.latestAttempt?.transactionReference || inv.transactionReference || 'N/A',
   ]);
 
   const csvContent = [headers, ...rows]
@@ -150,11 +150,11 @@ export function downloadReceiptSummary(invoice, payerOverride = null) {
   const payee = invoice.payeeDetails || {};
 
   const lines = [
-    'UdyamOS — Payment Slip',
+    'UdyamOS — Official Payment Slip (Mock Payment Mode)',
     '================================================',
     `Status            : ${invoice.paymentStatus || invoice.decision || 'N/A'}`,
-    `Payment Mode      : RazorpayX Test Mode (${invoice.paymentMode || 'mock'})`,
-    `Receipt / Test ID : ${invoice.razorpayPayoutId || invoice.id || 'N/A'}`,
+    `Payment Mode      : Mock Payment System (${invoice.paymentMode || 'mock'})`,
+    `Transaction Ref   : ${invoice.latestAttempt?.transactionReference || invoice.transactionReference || 'N/A'}`,
     `Date & Time       : ${formatDateTime(invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt)}`,
     '------------------------------------------------',
     'PAID FROM (SHOP OWNER):',

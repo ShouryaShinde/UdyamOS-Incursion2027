@@ -198,12 +198,19 @@ function normalizePayment(p) {
   if (!p || typeof p !== 'object') return null;
   const invObj = typeof p.invoiceId === 'object' && p.invoiceId !== null ? p.invoiceId : null;
   const supObj = typeof p.supplierId === 'object' && p.supplierId !== null ? p.supplierId : null;
+  const poObj =
+    invObj && typeof invObj.purchaseOrderId === 'object' && invObj.purchaseOrderId !== null
+      ? invObj.purchaseOrderId
+      : null;
   return {
     ...p,
     id: p._id || p.id,
-    invoiceNumber: invObj?.invoiceNumber || '',
-    supplierName: supObj?.name || '',
-    amount: p.amountPaise !== undefined ? fromPaise(p.amountPaise) : 0,
+    invoiceNumber: invObj?.invoiceNumber || p.invoiceNumber || '',
+    poNumber: poObj?.orderNumber || p.poNumber || '',
+    supplierName: supObj?.name || p.supplierName || '',
+    supplierEmail: supObj?.email || p.supplierEmail || '',
+    gstin: supObj?.gstin || p.gstin || '',
+    amount: p.amountPaise !== undefined ? fromPaise(p.amountPaise) : Number(p.amount) || 0,
   };
 }
 
@@ -545,6 +552,86 @@ export async function cancelPayment(id) {
   }
 }
 
+export async function executePayment(id, options = {}) {
+  try {
+    const headers = options.idempotencyKey
+      ? { 'Idempotency-Key': options.idempotencyKey }
+      : undefined;
+    const res = await apiClient.post(
+      `/payments/${id}/execute`,
+      {
+        ...(options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
+        ...(options.simulateOutcome ? { simulateOutcome: options.simulateOutcome } : {}),
+        ...(options.failureReason ? { failureReason: options.failureReason } : {}),
+      },
+      headers ? { headers } : undefined
+    );
+    return {
+      payment: normalizePayment(res.data?.payment),
+      attempt: res.data?.attempt || null,
+      slip: res.data?.slip || null,
+      emailResult: res.data?.emailResult || null,
+      idempotentReplay: Boolean(res.data?.idempotentReplay),
+    };
+  } catch (err) {
+    logApiError(`POST /payments/${id}/execute`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function reconcilePaymentAttempt(
+  paymentId,
+  attemptId,
+  resolvedStatus,
+  failureReason = ''
+) {
+  try {
+    const res = await apiClient.post(
+      `/payments/${paymentId}/attempts/${attemptId}/reconcile`,
+      {
+        resolvedStatus,
+        ...(failureReason ? { failureReason } : {}),
+      }
+    );
+    return {
+      payment: normalizePayment(res.data?.payment),
+      attempt: res.data?.attempt || null,
+      slip: res.data?.slip || null,
+      emailResult: res.data?.emailResult || null,
+    };
+  } catch (err) {
+    logApiError(`POST /payments/${paymentId}/attempts/${attemptId}/reconcile`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function getPaymentSlip(paymentId) {
+  try {
+    const res = await apiClient.get(`/payments/${paymentId}/slip`);
+    return {
+      slip: res.data?.slip || null,
+      emailStatus: res.data?.emailStatus || null,
+    };
+  } catch (err) {
+    logApiError(`GET /payments/${paymentId}/slip`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function sendPaymentSlipEmail(paymentId) {
+  try {
+    const res = await apiClient.post(`/payments/${paymentId}/send-slip`);
+    return {
+      slip: res.data?.slip || null,
+      emailResult: res.data?.emailResult || null,
+      payment: res.data?.payment ? normalizePayment(res.data.payment) : null,
+    };
+  } catch (err) {
+    logApiError(`POST /payments/${paymentId}/send-slip`, err);
+    throw extractApiError(err);
+  }
+}
+
 export async function updateInvoiceDecision(id, decision, options = {}) {
   const mappedDecision =
     decision === 'PAID' || decision === 'approve' ? 'approve' : 'reject';
@@ -554,7 +641,11 @@ export async function updateInvoiceDecision(id, decision, options = {}) {
       confirmOverride: Boolean(options.confirmOverride),
       reason: options.reason || null,
     });
-    return normalizeInvoice(res.data?.invoice ?? res.data);
+    const normalized = normalizeInvoice(res.data?.invoice ?? res.data);
+    if (normalized && res.data?.payment) {
+      normalized.payment = normalizePayment(res.data.payment);
+    }
+    return normalized;
   } catch (err) {
     logApiError(`POST /invoices/${id}/decision`, err);
     throw extractApiError(err);

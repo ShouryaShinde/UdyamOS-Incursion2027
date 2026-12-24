@@ -189,7 +189,7 @@ export default function OwnerProfileModal({ onClose }) {
               Shop Owner Bank Details (Demo Payment Slip Sender)
             </div>
             <p className="text-xs text-[#666666]">
-              Stored in MongoDB and shown as the sender account on generated payment slips. Actual payouts are initiated via your RazorpayX Test Mode account.
+              Stored in MongoDB and shown as the sender account on generated payment slips (payments execute in Mock Payment Mode).
             </p>
             <Input
               id="profile-payer-holder"

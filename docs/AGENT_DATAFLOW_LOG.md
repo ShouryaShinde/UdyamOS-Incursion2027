@@ -35,7 +35,7 @@
 - **Utils:** `server/utils/currency.js` (`rupeesToPaise`, `paiseToRupees`, `computeLineItemsTotalPaise`), `server/utils/AppError.js`, `server/utils/asyncHandler.js`, `server/utils/masking.js`, `server/utils/weekBounds.js`, `server/utils/validators.js`, `server/utils/transaction.js`
 - **Middleware:** `server/middleware/authMiddleware.js`, `server/middleware/validateMiddleware.js`, `server/middleware/errorMiddleware.js`
 - **Models (`server/models/`):** All 8 specification models (`User.js`, `Supplier.js`, `PurchaseOrder.js`, `Invoice.js`, `Payment.js`, `PaymentAttempt.js`, `WeeklyBudget.js`, `AuditLog.js`)
-- **Services:** `server/services/verificationEngine.js`, `server/services/budgetService.js`, `server/services/auditService.js`
+- **Services:** `server/services/verificationEngine.js`, `server/services/budgetService.js`, `server/services/auditService.js`, `server/services/mockPaymentService.js`, `server/services/paymentSlipService.js`, `server/services/emailService.js`
 - **Controllers:** `authController.js`, `supplierController.js`, `purchaseOrderController.js`, `invoiceController.js`, `budgetController.js`, `paymentController.js`, `auditController.js`
 - **Routes:** `authRoutes.js` (`/api/auth`), `supplierRoutes.js` (`/api/suppliers`), `purchaseOrderRoutes.js` (`/api/purchase-orders`), `invoiceRoutes.js` (`/api/invoices`), `budgetRoutes.js` (`/api/budgets`), `paymentRoutes.js` (`/api/payments`), `auditRoutes.js` (`/api/audit-logs`)
 - **OCR Module (Untouched per user instruction):** `server/routes/ocrRoutes.js` (mounted at `/api/ocr`), `server/controllers/ocrController.js`, `server/services/ocrService.js`, `server/ocr-engine/main.py`
@@ -47,7 +47,7 @@
   3. Fixed `server/models/Invoice.js`: renamed `matchSatus` to `matchStatus`, added `fileHash` + non-unique lookup index, added `"failed"` to `paymentStatus` enum, added `dueDate >= invoiceDate` validation, trimmed `invoiceNumber`, and added `{ shopOwnerId: 1, createdAt: -1 }` index.
   4. Added minor schema polish & query indexes to `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`.
 - **Remaining Open Integration Item:**
-  - Structured LLM extraction JSON -> `Invoice` creation and RazorpayX Test Mode payout execution remain to be wired. (`server/routes/ocrRoutes.js` now uses `uploadMiddleware.js` + `requireAuth`.)
+  - Structured LLM extraction JSON -> `Invoice` creation remains to be wired by teammate. (`server/routes/ocrRoutes.js` uses `uploadMiddleware.js` + `requireAuth`; Razorpay replaced with full Mock Payment System + email slip dispatch.)
 
 ---
 
@@ -57,9 +57,9 @@
 - [x] **Phase 2 — Core Middleware & Helpers:** Built `authMiddleware.js` (JWT + owner scoping), `validateMiddleware.js` (Zod v4 + ObjectId checks), `errorMiddleware.js`, `masking.js`, `weekBounds.js` (`Asia/Kolkata`), `auditService.js`, `validators.js`, and `transaction.js`.
 - [x] **Phase 3 — Auth, Supplier & PurchaseOrder Flows:** Built `authController`/`authRoutes`, `supplierController`/`supplierRoutes` (including bank-detail change proposal & owner review), and `purchaseOrderController`/`purchaseOrderRoutes` (server-recomputed totals + state transitions).
 - [x] **Phase 4 — Invoice Verification Engine & Decision Flows:** Built `verificationEngine.js` (duplicate detection, server arithmetic recomputation, PO line-item matching, supplier/bank verification, extracted-bank-detail diffing, budget availability check) and `invoiceController`/`invoiceRoutes`.
-- [x] **Phase 5 (Data-Flow Half) — Weekly Budget & Payment Lifecycle Control:** Built `budgetService.js` (atomic conditional reservation/release/commit), `budgetController`/`budgetRoutes`, and `paymentController`/`paymentRoutes` (approve/reject/cancel + `PaymentAttempt` listing; mock payment sandbox executor deferred per user scope).
+- [x] **Phase 5 — Weekly Budget & Mock Payment System:** Built `budgetService.js` (atomic conditional reservation/release/commit), `budgetController`/`budgetRoutes`, `mockPaymentService.js` (`PaymentAttempt` execution, idempotency, `unknown` reconciliation, retry), `paymentSlipService.js`, `emailService.js` (`nodemailer`), and updated `paymentController`/`paymentRoutes` (`/execute`, `/attempts/:attemptId/reconcile`, `/slip`, `/send-slip`).
 - [x] **Phase 6 — Audit & Activity Feed:** Built `auditController`/`auditRoutes` (`/api/audit-logs`).
-- [ ] **Phase 7 — Teammate Integrations & E2E DB Tests:** Plug in LLM extraction JSON into invoice workflow, wire mock payment sandbox executor (`PaymentAttempt` execution & reconciliation), and run integration tests against MongoDB.
+- [ ] **Phase 7 — Teammate LLM Integration:** Plug structured LLM extraction JSON into the invoice creation/verification workflow. (Mock payment E2E tests verified against MongoDB Atlas.)
 
 ---
 
@@ -148,3 +148,23 @@
   - Updated `client/src/pages/UploadInvoicePage.jsx` to call `extractInvoiceOCR` on image upload, display loading/error states, and render the extracted OCR transcript (`modelMode`, `filename`, copy-to-clipboard button, image preview).
   - Verified `client` `vite build` passes cleanly, unauthenticated `POST /api/ocr/extract` returns `401`, Multer accepts valid PNGs and rejects invalid PDFs (`400`) and oversized files (`413`), and `ocrService.extractInvoiceText` forwards `multipart/form-data` properly to `OCR_API_URL`.
 - **Next Suggested Action:** Run the FastAPI OCR service (`server/ocr-engine/main.py`), upload a real synthetic invoice image from `UploadInvoicePage.jsx`, and plug in structured LLM extraction JSON when ready.
+
+### Entry #9 — 2026-12-23
+- **Prompt Summary:** Follow the teammate OCR setup guide (Option B — CPU / no NVIDIA GPU) in `server/ocr-engine/`, install dependencies, verify `server/.env`, and test `/health`.
+- **Operations Performed:**
+  - Verified `server/.gitignore` contains `ocr-engine/venv/` and `ocr-engine/__pycache__/`, and `server/.env` contains `OCR_API_URL=http://127.0.0.1:8000/ocr`.
+  - Verified `server/ocr-engine/venv` (Python 3.11.9, `pip` 26.3.1, `paddlepaddle` 3.3.1 CPU) and installed `"paddleocr[doc-parser]"`, `fastapi`, `uvicorn`, `python-multipart`, and `pillow`.
+  - Started `uvicorn main:app --host 127.0.0.1 --port 8000` with `FLAGS_use_mkldnn="0"`, `FLAGS_enable_pir_api="0"`, and `PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT="False"`, downloaded initial PaddleOCR CPU fallback weights (`UVDoc`, `PP-LCNet_x1_0_textline_ori`, `PP-OCRv6_medium_det`, `PP-OCRv6_medium_rec`), and verified `GET http://127.0.0.1:8000/health` returned `{"status":"ok","model_mode":"standard"}`.
+- **Next Suggested Action:** Start all three dev terminals (`ocr-engine` with Option B flags, `server`, and `client`) and test uploading a synthetic invoice image from `UploadInvoicePage.jsx`.
+
+### Entry #10 — 2026-12-24
+- **Prompt Summary:** Implement the Mock Payment System (replacing Razorpay), keeping LLM extraction out of scope: after verification matches PO/supplier details, let the owner confirm payment (or require approval with flagged details), generate a downloadable payment slip with Shop Owner and Supplier details, and email the slip to the supplier.
+- **Operations Performed:**
+  - Installed `nodemailer` in `server/` and added SMTP / Ethereal env vars to `server/.env-example`.
+  - Extended `server/models/Payment.js` with `slipEmail` tracking (`status`, `recipient`, `sentAt`, `messageId`, `previewUrl`, `transportMode`, `error`).
+  - Created `server/services/paymentSlipService.js` (structured masked slip + `.txt` and HTML formatters), `server/services/emailService.js` (SMTP / Ethereal / `mock_preview` JSON transport with `.txt` attachment), and `server/services/mockPaymentService.js` (idempotent execution, `unknown` attempt blocking & reconciliation, atomic budget commit/release, retry re-reservation, and automatic slip email dispatch).
+  - Updated `server/controllers/paymentController.js` and `server/routes/paymentRoutes.js` with `latestAttempt` enrichment and new routes: `POST /api/payments/:id/execute`, `POST /api/payments/:id/attempts/:attemptId/reconcile`, `GET /api/payments/:id/slip` (supports `?format=txt`), and `POST /api/payments/:id/send-slip`.
+  - Updated `docs/AI_CONTEXT.md` and removed all Razorpay references from `client/src/` and `server/`.
+  - Updated `client/src/services/api.js`, `client/src/context/AppDataContext.jsx`, `client/src/utils/format.js`, `client/src/pages/SignupPage.jsx`, `client/src/components/OwnerProfileModal.jsx`, `client/src/components/MasterDataDrawer.jsx`, `client/src/components/ReceiptModal.jsx`, and `client/src/pages/InvoicesPage.jsx` with verification result cards, **Confirm & Pay Now (Mock)** / **Approve & Pay Now (Mock)** flows, `unknown` reconciliation buttons, auto-opened payment slip modal, **Download Slip**, and **Email Supplier** actions.
+  - Verified `client` `vite build` + `eslint` (exit code `0`) and ran an end-to-end backend test against MongoDB Atlas covering execution, idempotency replay, masked `.txt` slip download, `unknown` attempt blocking retry (`409`), reconciliation as `failed`, retry success (`attemptNumber: 2`), atomic budget accounting (`spentAmountPaise: 150000`, `reservedAmountPaise: 0`), and mock email dispatch (`supplier_mock@udyamos.test`).
+- **Next Suggested Action:** Configure `SMTP_*` (or `EMAIL_USE_ETHEREAL=true`) in `server/.env` if real email delivery/preview URLs are desired during demos, and connect teammate's LLM extraction JSON output to `POST /api/invoices`.

@@ -389,7 +389,7 @@ export default function SignupPage() {
                 {showPayerBank && (
                   <div className="space-y-3 border-t border-[#E4E4DF] p-3.5">
                     <p className="text-xs text-[#666666]">
-                      Dummy/demo payer details shown on generated payment slips (actual payouts execute via RazorpayX Test Mode).
+                      Dummy/demo payer details shown on generated payment slips (payments run in Mock Payment Mode).
                     </p>
                     <Input
                       id="signup-payer-holder"

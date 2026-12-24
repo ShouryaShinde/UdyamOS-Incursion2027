@@ -149,7 +149,7 @@ export default function MasterDataDrawer({
             </h2>
             <p className="text-xs text-[#666666]">
               {activeTab === 'suppliers'
-                ? `${suppliers.length} saved suppliers (RazorpayX dummy/test payee details)`
+                ? `${suppliers.length} saved suppliers (mock payee details & email for slips)`
                 : `${purchaseOrders.length} purchase orders`}
             </p>
           </div>
@@ -252,7 +252,7 @@ export default function MasterDataDrawer({
                   </div>
 
                   <p className="pt-1 text-xs font-black uppercase tracking-wider text-[#666666]">
-                    RazorpayX Payee Details
+                    Supplier Bank / Payee Details (Mock)
                   </p>
                   <input
                     required
@@ -403,7 +403,7 @@ export default function MasterDataDrawer({
               <div className="rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] p-8 text-center">
                 <p className="text-sm font-bold text-[#111111]">No suppliers saved yet</p>
                 <p className="mt-1 text-xs text-[#666666]">
-                  Add a supplier with dummy RazorpayX payee details to verify bills safely.
+                  Add a supplier with dummy bank details and email to verify bills and send payment slips.
                 </p>
               </div>
             ) : (

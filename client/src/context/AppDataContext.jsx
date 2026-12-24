@@ -8,6 +8,7 @@ import {
   createInvoice,
   createPurchaseOrder,
   createSupplier,
+  executePayment,
   fetchBootstrapState,
   getBudget,
   getInvoices,
@@ -15,8 +16,10 @@ import {
   getPurchaseOrders,
   getStock,
   getSuppliers,
+  reconcilePaymentAttempt,
   rejectPayment,
   reviewSupplierBankChange,
+  sendPaymentSlipEmail,
   updateBudget,
   updateInvoiceDecision,
 } from '../services/api';
@@ -218,6 +221,102 @@ export function AppDataProvider({ children }) {
     [showToast]
   );
 
+  const executeMockPaymentAction = useCallback(
+    async (paymentId, options = {}) => {
+      try {
+        const res = await executePayment(paymentId, options);
+        const [invRes, payRes, budRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+
+        if (res.attempt?.status === 'success') {
+          const emailNote = res.emailResult?.sent
+            ? ` Slip emailed to ${res.emailResult.recipient}.`
+            : '';
+          showToast(`Mock payment confirmed!${emailNote}`);
+        } else if (res.attempt?.status === 'failed') {
+          showToast('Mock payment failed and budget reservation released.', 'error');
+        } else {
+          showToast('Payment outcome is unknown — reconcile before retrying.', 'error');
+        }
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Payment execution failed.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const approveAndPayInvoice = useCallback(
+    async (invoiceId, options = {}) => {
+      const updatedInv = await decideInvoice(invoiceId, 'approve', options);
+      const paymentId = updatedInv?.payment?.id;
+      if (!paymentId) {
+        throw new Error('Payment record was not created after approval.');
+      }
+      return executeMockPaymentAction(paymentId, options);
+    },
+    [decideInvoice, executeMockPaymentAction]
+  );
+
+  const reconcileAttemptAction = useCallback(
+    async (paymentId, attemptId, resolvedStatus, failureReason = '') => {
+      try {
+        const res = await reconcilePaymentAttempt(
+          paymentId,
+          attemptId,
+          resolvedStatus,
+          failureReason
+        );
+        const [invRes, payRes, budRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        showToast(
+          resolvedStatus === 'success'
+            ? 'Attempt reconciled as paid.'
+            : 'Attempt reconciled as failed and budget released.'
+        );
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Could not reconcile attempt.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const resendPaymentSlip = useCallback(
+    async (paymentId) => {
+      try {
+        const res = await sendPaymentSlipEmail(paymentId);
+        const list = await getPayments();
+        setPayments(list);
+        showToast(
+          res.emailResult?.sent
+            ? `Payment slip emailed to ${res.emailResult.recipient}.`
+            : 'Could not send payment slip email.',
+          res.emailResult?.sent ? 'success' : 'error'
+        );
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Could not send payment slip email.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
   const saveSupplier = useCallback(
     async (data) => {
       try {
@@ -324,6 +423,10 @@ export function AppDataProvider({ children }) {
       saveStockEntry,
       decideInvoice,
       handlePaymentAction,
+      executeMockPaymentAction,
+      approveAndPayInvoice,
+      reconcileAttemptAction,
+      resendPaymentSlip,
       saveSupplier,
       reviewBankChange,
       savePo,
@@ -352,6 +455,10 @@ export function AppDataProvider({ children }) {
       saveStockEntry,
       decideInvoice,
       handlePaymentAction,
+      executeMockPaymentAction,
+      approveAndPayInvoice,
+      reconcileAttemptAction,
+      resendPaymentSlip,
       saveSupplier,
       reviewBankChange,
       savePo,

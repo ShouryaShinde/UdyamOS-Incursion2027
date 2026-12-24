@@ -14,6 +14,8 @@ import {
   ListChecks,
   Plus,
   CreditCard,
+  Mail,
+  CheckCircle2,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Pill from '../components/ui/Pill';
@@ -78,6 +80,10 @@ export default function InvoicesPage() {
     submitInvoice,
     decideInvoice,
     handlePaymentAction,
+    executeMockPaymentAction,
+    approveAndPayInvoice,
+    reconcileAttemptAction,
+    resendPaymentSlip,
     saveBudgetLimit,
     saveSupplier,
     reviewBankChange,
@@ -97,6 +103,9 @@ export default function InvoicesPage() {
   const [invFormError, setInvFormError] = useState('');
   const [isSubmittingInvoice, setIsSubmittingInvoice] = useState(false);
   const [overrideMap, setOverrideMap] = useState({});
+  const [lastVerification, setLastVerification] = useState(null);
+  const [busyPaymentId, setBusyPaymentId] = useState(null);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
 
   const reservedAmount = useMemo(
     () =>
@@ -189,7 +198,7 @@ export default function InvoicesPage() {
 
     setIsSubmittingInvoice(true);
     try {
-      await submitInvoice({
+      const result = await submitInvoice({
         invoiceNumber: invForm.invoiceNumber.trim(),
         supplierId: invForm.supplierId,
         purchaseOrderId: invForm.purchaseOrderId || null,
@@ -199,12 +208,66 @@ export default function InvoicesPage() {
         extractedBankDetails: extractedBank,
         autoApproveIfValid: invForm.autoApproveIfValid,
       });
+      setLastVerification(result);
       setInvForm(EMPTY_INVOICE_FORM());
       setShowCreateInvoice(false);
     } catch (err) {
       setInvFormError(err?.message || 'Could not submit invoice.');
     } finally {
       setIsSubmittingInvoice(false);
+    }
+  };
+
+  const openSlipFromExecuteResult = (execRes) => {
+    if (!execRes?.payment) return;
+    setModalState({
+      open: true,
+      mode: 'receipt',
+      invoice: {
+        ...execRes.payment,
+        latestAttempt: execRes.attempt || execRes.payment.latestAttempt,
+        poNumber: execRes.slip?.poNumber || execRes.payment.poNumber,
+        supplierEmail: execRes.slip?.payee?.email || execRes.payment.supplierEmail,
+      },
+    });
+  };
+
+  const handleConfirmAndPayInvoice = async (invoiceObj, options = {}) => {
+    setBusyPaymentId(invoiceObj.id);
+    try {
+      const res = await approveAndPayInvoice(invoiceObj.id, options);
+      setLastVerification(null);
+      openSlipFromExecuteResult(res);
+    } finally {
+      setBusyPaymentId(null);
+    }
+  };
+
+  const handleExecuteExistingPayment = async (paymentObj) => {
+    setBusyPaymentId(paymentObj.id);
+    try {
+      const res = await executeMockPaymentAction(paymentObj.id);
+      setLastVerification(null);
+      openSlipFromExecuteResult(res);
+    } finally {
+      setBusyPaymentId(null);
+    }
+  };
+
+  const handleSendSlipEmailFromModal = async (target) => {
+    const paymentId = target.paymentStatus ? target.id : null;
+    if (!paymentId) return;
+    setIsSendingEmail(true);
+    try {
+      const res = await resendPaymentSlip(paymentId);
+      if (res?.payment) {
+        setModalState((prev) => ({
+          ...prev,
+          invoice: { ...prev.invoice, ...res.payment },
+        }));
+      }
+    } finally {
+      setIsSendingEmail(false);
     }
   };
 
@@ -222,7 +285,7 @@ export default function InvoicesPage() {
             Invoices &amp; approvals
           </h1>
           <p className="mt-1 text-sm text-[#666666] sm:text-base">
-            Submit invoices with dummy payee/RazorpayX details, review flagged bills, and manage weekly budget.
+            Submit invoices with dummy payee details, verify against POs, confirm mock payments, and email slips.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -558,6 +621,89 @@ export default function InvoicesPage() {
         </Card>
       )}
 
+      {lastVerification?.invoice && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <IconCircle
+                icon={lastVerification.verification?.isRoutineAndValid ? CheckCircle2 : AlertTriangle}
+                size="md"
+              />
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-black text-[#111111]">
+                    {lastVerification.verification?.isRoutineAndValid
+                      ? 'All Details Matched — Ready to Confirm Payment'
+                      : 'Approval Required — Verification Flagged Issues'}
+                  </h2>
+                  <Pill
+                    variant={lastVerification.verification?.isRoutineAndValid ? 'yellow' : 'dark'}
+                    size="sm"
+                  >
+                    {lastVerification.verification?.matchStatus || 'checked'}
+                  </Pill>
+                </div>
+                <p className="mt-1 text-xs text-[#666666]">
+                  Invoice {lastVerification.invoice.invoiceNumber} ·{' '}
+                  {lastVerification.invoice.supplierName} ·{' '}
+                  {formatINR(lastVerification.invoice.amount)}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastVerification(null)}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white"
+              aria-label="Dismiss verification summary"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {Array.isArray(lastVerification.verification?.flags) &&
+            lastVerification.verification.flags.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {lastVerification.verification.flags.map((flag, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                      flag.severity === 'critical'
+                        ? 'border-[#111111] bg-[#FFF4C2] font-bold text-[#111111]'
+                        : 'border-[#E4E4DF] bg-[#F5F6F1] text-[#111111]'
+                    }`}
+                  >
+                    <span className="uppercase tracking-wider">[{flag.severity}] </span>
+                    {flag.message}
+                  </div>
+                ))}
+              </div>
+            )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {lastVerification.verification?.isRoutineAndValid && (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={
+                  busyPaymentId === (lastVerification.payment?.id || lastVerification.invoice.id)
+                }
+                onClick={() =>
+                  lastVerification.payment
+                    ? handleExecuteExistingPayment(lastVerification.payment)
+                    : handleConfirmAndPayInvoice(lastVerification.invoice)
+                }
+              >
+                <CreditCard className="h-4 w-4" />
+                {busyPaymentId ? 'Processing Mock Payment...' : 'Confirm & Pay Now (Mock)'}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setLastVerification(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {pendingInvoices.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
@@ -631,13 +777,24 @@ export default function InvoicesPage() {
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={(isMismatched && !allowOverride) || busyPaymentId === inv.id}
+                      onClick={() =>
+                        handleConfirmAndPayInvoice(inv, { confirmOverride: allowOverride })
+                      }
+                    >
+                      <CreditCard className="h-4 w-4" strokeWidth={2.2} />
+                      {busyPaymentId === inv.id ? 'Paying...' : 'Approve & Pay Now (Mock)'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={isMismatched && !allowOverride}
                       onClick={() =>
                         decideInvoice(inv.id, 'approve', { confirmOverride: allowOverride })
                       }
                     >
                       <Check className="h-4 w-4" strokeWidth={2.5} />
-                      Approve &amp; Reserve Budget
+                      Approve &amp; Reserve Only
                     </Button>
                     <Button
                       variant="secondary"
@@ -671,7 +828,7 @@ export default function InvoicesPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-black text-[#111111]">
-              Payment Queue (RazorpayX Test Payee Snapshot)
+              Payment Queue (Mock Payment System)
             </h2>
             <Pill variant="white" size="sm">{payments.length}</Pill>
           </div>
@@ -705,10 +862,58 @@ export default function InvoicesPage() {
                       {pay.payeeDetails.ifscCode}
                       {pay.payeeDetails.upiId ? ` · UPI ${pay.payeeDetails.upiId}` : ''}
                     </p>
+                    {pay.latestAttempt?.transactionReference && (
+                      <p className="mt-1 font-bold text-[#111111]">
+                        Tx Ref: {pay.latestAttempt.transactionReference} (Attempt #{pay.latestAttempt.attemptNumber})
+                      </p>
+                    )}
+                    {pay.slipEmail?.status === 'sent' && (
+                      <p className="mt-1 text-[#111111]">
+                        Slip emailed to {pay.slipEmail.recipient}
+                      </p>
+                    )}
                   </div>
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {['approved', 'not_required'].includes(pay.approvalStatus) &&
+                    ['pending', 'failed'].includes(pay.paymentStatus) && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busyPaymentId === pay.id}
+                        onClick={() => handleExecuteExistingPayment(pay)}
+                      >
+                        <CreditCard className="h-3.5 w-3.5" strokeWidth={2.2} />
+                        {busyPaymentId === pay.id
+                          ? 'Executing...'
+                          : pay.paymentStatus === 'failed'
+                          ? 'Retry Mock Payment'
+                          : 'Confirm & Pay (Mock)'}
+                      </Button>
+                    )}
+                  {pay.paymentStatus === 'unknown' && pay.latestAttempt?._id && (
+                    <>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() =>
+                          reconcileAttemptAction(pay.id, pay.latestAttempt._id, 'success')
+                        }
+                      >
+                        Reconcile: Paid
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          reconcileAttemptAction(pay.id, pay.latestAttempt._id, 'failed')
+                        }
+                      >
+                        Reconcile: Failed
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -719,6 +924,17 @@ export default function InvoicesPage() {
                     <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
                     Payment Slip
                   </Button>
+                  {pay.paymentStatus === 'success' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isSendingEmail}
+                      onClick={() => resendPaymentSlip(pay.id)}
+                    >
+                      <Mail className="h-3.5 w-3.5" strokeWidth={2} />
+                      Email Slip
+                    </Button>
+                  )}
                   {pay.approvalStatus === 'pending' && pay.paymentStatus === 'pending' && (
                     <Button
                       variant="primary"
@@ -1017,6 +1233,8 @@ export default function InvoicesPage() {
         modalState={modalState}
         onClose={() => setModalState((prev) => ({ ...prev, open: false }))}
         lang={lang}
+        onSendSlipEmail={handleSendSlipEmailFromModal}
+        isSendingEmail={isSendingEmail}
       />
     </div>
   );
