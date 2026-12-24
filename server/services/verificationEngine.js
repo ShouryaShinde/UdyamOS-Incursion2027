@@ -316,9 +316,17 @@ export const findAutoMatchingPurchaseOrder = async ({
     items,
     computedTotalPaise
 }) => {
+    // Exclude POs that already have an active/paid matched invoice to avoid double-linking
+    const billedPoIds = await Invoice.distinct("purchaseOrderId", {
+        shopOwnerId,
+        purchaseOrderId: { $ne: null },
+        paymentStatus: { $in: ["approved", "processing", "paid"] }
+    });
+
     const candidates = await PurchaseOrder.find({
         shopOwnerId,
         supplierId,
+        _id: { $nin: billedPoIds },
         orderStatus: { $in: ["pending", "confirmed", "partially_received"] }
     }).sort({ orderDate: 1, createdAt: 1 });
 

@@ -470,12 +470,12 @@ export default function MasterDataDrawer({
                         </p>
                       </div>
                       {sup.isVerified ? (
-                        <Pill variant="yellow" size="sm">
+                        <Pill variant="green" size="sm">
                           <ShieldCheck className="h-3 w-3" strokeWidth={2.3} />
                           Verified
                         </Pill>
                       ) : (
-                        <Pill variant="dark" size="sm">
+                        <Pill variant="red" size="sm">
                           <ShieldAlert className="h-3 w-3" strokeWidth={2.3} />
                           Unverified
                         </Pill>
@@ -559,7 +559,17 @@ export default function MasterDataDrawer({
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-black text-[#111111]">{po.poNumber}</span>
                           <Pill
-                            variant={po.orderStatus === 'completed' ? 'dark' : 'yellow'}
+                            variant={
+                              po.orderStatus === 'completed'
+                                ? 'green'
+                                : po.orderStatus === 'cancelled'
+                                ? 'red'
+                                : po.orderStatus === 'partially_received'
+                                ? 'blue'
+                                : po.orderStatus === 'confirmed'
+                                ? 'yellow'
+                                : 'softYellow'
+                            }
                             size="sm"
                           >
                             {(po.orderStatus || po.status || 'pending').replace(/_/g, ' ')}

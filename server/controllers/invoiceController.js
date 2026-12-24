@@ -35,6 +35,42 @@ const buildPayerSnapshot = (user) => ({
     upiId: user?.payerBankDetails?.upiId || null
 });
 
+const generateNextInvoiceNumber = async (shopOwnerId, supplierId) => {
+    const istYear = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric"
+    }).format(new Date());
+    const prefix = `INV-${istYear}-`;
+
+    const existingInvoices = await Invoice.find({
+        shopOwnerId,
+        invoiceNumber: { $regex: `^${prefix}\\d+$` }
+    }).select("invoiceNumber");
+
+    let maxSeq = 0;
+    for (const inv of existingInvoices) {
+        const suffix = Number(inv.invoiceNumber.slice(prefix.length));
+        if (Number.isSafeInteger(suffix) && suffix > maxSeq) {
+            maxSeq = suffix;
+        }
+    }
+
+    let nextSeq = maxSeq + 1;
+    let candidate = `${prefix}${String(nextSeq).padStart(3, "0")}`;
+    while (
+        await Invoice.exists({
+            shopOwnerId,
+            supplierId,
+            invoiceNumber: candidate
+        })
+    ) {
+        nextSeq += 1;
+        candidate = `${prefix}${String(nextSeq).padStart(3, "0")}`;
+    }
+
+    return candidate;
+};
+
 /**
  * Creates an invoice and runs all deterministic verification engine checks:
  * duplicate detection, server total recomputation, PO matching, supplier/bank verification,
@@ -68,6 +104,20 @@ export const createInvoice = asyncHandler(async (req, res) => {
         throw new AppError(404, "Supplier not found for this shop owner");
     }
 
+    const rawInvoiceNumber =
+        typeof invoiceNumber === "string" ? invoiceNumber.trim() : "";
+    const isFromUploadOrExtraction = Boolean(extractedData || invoiceImageUrl);
+
+    if (!rawInvoiceNumber && isFromUploadOrExtraction) {
+        throw new AppError(
+            400,
+            "Invoice number is required when extracted from an uploaded invoice"
+        );
+    }
+
+    const resolvedInvoiceNumber =
+        rawInvoiceNumber || (await generateNextInvoiceNumber(shopOwnerId, supplier._id));
+
     let purchaseOrder = null;
     if (purchaseOrderId) {
         purchaseOrder = await PurchaseOrder.findOne({
@@ -85,7 +135,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         purchaseOrder,
         items,
         claimedTotalPaise,
-        invoiceNumber,
+        invoiceNumber: resolvedInvoiceNumber,
         fileHash,
         extractedBankDetails
     });
@@ -105,7 +155,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
             description: verification.duplicateCheck.message,
             metadata: {
                 reason: verification.duplicateCheck.reason,
-                invoiceNumber,
+                invoiceNumber: resolvedInvoiceNumber,
                 supplierId
             },
             severity: "critical"
@@ -136,7 +186,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
             changedAt: new Date(),
             verifiedAt: null,
             changedBy: shopOwnerId,
-            reason: `Detected on invoice ${invoiceNumber}`
+            reason: `Detected on invoice ${resolvedInvoiceNumber}`
         });
         await supplier.save();
     }
@@ -150,7 +200,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
 
     const result = await runWithOptionalTransaction(async (session) => {
         const invoicePayload = {
-            invoiceNumber,
+            invoiceNumber: resolvedInvoiceNumber,
             supplierId,
             purchaseOrderId: purchaseOrder?._id || null,
             invoiceImageUrl,

@@ -51,7 +51,7 @@ const extractedBankDetailsSchema = z
     .nullable();
 
 const createInvoiceSchema = z.object({
-    invoiceNumber: z.string().trim().min(1, "Invoice number is required"),
+    invoiceNumber: z.string().trim().optional().nullable(),
     supplierId: objectIdSchema,
     purchaseOrderId: objectIdSchema.nullable().optional(),
     invoiceImageUrl: z.string().trim().nullable().optional(),

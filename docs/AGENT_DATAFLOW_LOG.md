@@ -201,3 +201,30 @@
   - Added `pendingPurchaseOrders` (`!['completed', 'cancelled'].includes(po.orderStatus)`) and `handleCreateInvoiceFromPo` in `client/src/pages/InvoicesPage.jsx`.
   - Added a **Pending Purchase Orders** section displaying PO number, status, supplier, dates, total amount, line items, **Manage Orders**, and **Create Invoice from PO** (pre-fills the New Invoice form with supplier, PO, and items).
 - **Next Suggested Action:** Review in the browser UI.
+
+### Entry #15 — 2026-12-24
+- **Prompt Summary:** Fix pending Purchase Orders showing POs that had already been completed/paid previously.
+- **Operations Performed:**
+  - Backfilled stale MongoDB `PurchaseOrder` statuses for already-paid invoices (`ORD0001` from `INV-2026` and `ORD-0002` from `INV-00002` updated to `completed`).
+  - Updated `findAutoMatchingPurchaseOrder` in `server/services/verificationEngine.js` to skip POs already linked to `approved`, `processing`, or `paid` invoices.
+  - Updated `client/src/pages/InvoicesPage.jsx` (`completedOrBilledPoIds`) and `client/src/pages/UploadInvoicePage.jsx` to exclude POs that are `completed`/`cancelled` or already linked to an `approved`/`processing`/`paid` non-partial invoice.
+  - Verified `vite build` and `eslint` passed with exit code `0`.
+- **Next Suggested Action:** Refresh the browser to see only truly pending Purchase Orders.
+
+### Entry #16 — 2026-12-24
+- **Prompt Summary:** Auto-generate `INV-YYYY-NNN` invoice numbers when entered manually (if left blank), while requiring an explicit invoice number when extracted from an uploaded invoice.
+- **Operations Performed:**
+  - Made `invoiceNumber` optional in `createInvoiceSchema` in `server/routes/invoiceRoutes.js`.
+  - Added `generateNextInvoiceNumber` (`INV-<IST_YEAR>-001`, `002`, ...) in `server/controllers/invoiceController.js`; `createInvoice` auto-generates an `INV` number only when `invoiceNumber` is blank **and** neither `extractedData` nor `invoiceImageUrl` is present (rejecting `400` if an uploaded/extracted invoice omits `invoiceNumber`).
+  - Updated `createInvoice` in `client/src/services/api.js` (omits blank `invoiceNumber` from body) and `client/src/pages/InvoicesPage.jsx` (optional manual input labeled `"Invoice Number (auto-generated if blank)"`).
+  - Updated `handleSubmitForPaymentVerification` in `client/src/pages/UploadInvoicePage.jsx` to require `draft.invoiceNumber` from extracted bills rather than falling back to a generated `INV-*` string.
+  - Verified with E2E MongoDB Atlas test (manual auto-gen `001`/`002`, `400` on missing `invoiceNumber` with `extractedData`, preserving explicit `EXT-BILL-9988`) and `vite build` + `eslint` (`0` errors).
+- **Next Suggested Action:** Restart `node server.js` so the updated backend invoice validation/auto-numbering is active.
+
+### Entry #17 — 2026-12-24
+- **Prompt Summary:** Add semantic badge colors (green for paid/accepted/verified/matched, yellow for approved/pending, red for rejected/failed/cancelled/unverified, blue for processing/partial).
+- **Operations Performed:**
+  - Added `green`, `red`, and `blue` variants (plus refined `yellow` border) in `client/src/components/ui/Pill.jsx`.
+  - Updated `StatusBadge` and status pills in `DashboardPage.jsx`, `InvoicesPage.jsx`, `MasterDataDrawer.jsx`, `StockPage.jsx`, and `UploadInvoicePage.jsx`.
+  - Verified `vite build` and `eslint` passed with exit code `0`.
+- **Next Suggested Action:** Review the color-coded status badges in the browser UI.

@@ -36,12 +36,44 @@ import {
   maskAccount,
 } from '../utils/format';
 
-function StatusBadge({ decision }) {
-  if (decision === 'PAID') return <Pill variant="yellow" size="sm">Paid</Pill>;
+function StatusBadge({ decision, paymentStatus }) {
+  if (decision === 'PAID') return <Pill variant="green" size="sm">Paid</Pill>;
   if (decision === 'APPROVED') return <Pill variant="yellow" size="sm">Approved</Pill>;
-  if (decision === 'PROCESSING') return <Pill variant="white" size="sm">Processing</Pill>;
-  if (decision === 'HELD') return <Pill variant="dark" size="sm">Needs check</Pill>;
-  return <Pill variant="muted" size="sm">Stopped</Pill>;
+  if (decision === 'PROCESSING') return <Pill variant="blue" size="sm">Processing</Pill>;
+  if (decision === 'HELD') return <Pill variant="softYellow" size="sm">Needs check</Pill>;
+  return (
+    <Pill variant="red" size="sm">
+      {paymentStatus === 'failed' ? 'Failed' : 'Rejected'}
+    </Pill>
+  );
+}
+
+function getPoStatusVariant(orderStatus) {
+  switch (orderStatus) {
+    case 'completed':
+      return 'green';
+    case 'confirmed':
+      return 'yellow';
+    case 'partially_received':
+      return 'blue';
+    case 'cancelled':
+      return 'red';
+    default:
+      return 'softYellow';
+  }
+}
+
+function getMatchStatusVariant(matchStatus) {
+  switch (matchStatus) {
+    case 'matched':
+      return 'green';
+    case 'partially_matched':
+      return 'blue';
+    case 'mismatched':
+      return 'red';
+    default:
+      return 'softYellow';
+  }
 }
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -130,14 +162,30 @@ export default function InvoicesPage() {
     });
   }, [invoices, filter, query]);
 
+  const completedOrBilledPoIds = useMemo(() => {
+    const set = new Set();
+    for (const inv of invoices) {
+      const poId = inv.purchaseOrderId?._id || inv.purchaseOrderId;
+      if (
+        poId &&
+        ['approved', 'processing', 'paid'].includes(inv.paymentStatus) &&
+        inv.matchStatus !== 'partially_matched'
+      ) {
+        set.add(String(poId));
+      }
+    }
+    return set;
+  }, [invoices]);
+
   const supplierPos = useMemo(
     () =>
       purchaseOrders.filter(
         (po) =>
           !['completed', 'cancelled'].includes(po.orderStatus) &&
+          !completedOrBilledPoIds.has(String(po.id)) &&
           (!invForm.supplierId || String(po.supplierIdValue) === String(invForm.supplierId))
       ),
-    [purchaseOrders, invForm.supplierId]
+    [purchaseOrders, completedOrBilledPoIds, invForm.supplierId]
   );
 
   const selectedPo = useMemo(
@@ -166,12 +214,16 @@ export default function InvoicesPage() {
   const pendingPurchaseOrders = useMemo(
     () =>
       purchaseOrders
-        .filter((po) => !['completed', 'cancelled'].includes(po.orderStatus))
+        .filter(
+          (po) =>
+            !['completed', 'cancelled'].includes(po.orderStatus) &&
+            !completedOrBilledPoIds.has(String(po.id))
+        )
         .sort(
           (a, b) =>
             new Date(b.date || b.createdAt || 0) - new Date(a.date || a.createdAt || 0)
         ),
-    [purchaseOrders]
+    [purchaseOrders, completedOrBilledPoIds]
   );
 
   if (isLoading) return <LoadingState label="Loading your invoices..." />;
@@ -213,8 +265,8 @@ export default function InvoicesPage() {
       }))
       .filter((it) => it.productName && it.quantity > 0 && Number.isFinite(it.unitPrice));
 
-    if (!invForm.invoiceNumber.trim() || !invForm.supplierId || cleanItems.length === 0) {
-      setInvFormError('Invoice number, supplier, and at least one valid line item are required.');
+    if (!invForm.supplierId || cleanItems.length === 0) {
+      setInvFormError('Supplier and at least one valid line item are required.');
       return;
     }
     if (invForm.dueDate < invForm.invoiceDate) {
@@ -237,7 +289,7 @@ export default function InvoicesPage() {
     setIsSubmittingInvoice(true);
     try {
       const result = await submitInvoice({
-        invoiceNumber: invForm.invoiceNumber.trim(),
+        invoiceNumber: invForm.invoiceNumber.trim() || null,
         supplierId: invForm.supplierId,
         purchaseOrderId: invForm.purchaseOrderId || null,
         invoiceDate: invForm.invoiceDate,
@@ -404,11 +456,10 @@ export default function InvoicesPage() {
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Invoice Number *
+                  Invoice Number (auto-generated if blank)
                 </label>
                 <input
-                  required
-                  placeholder="e.g. INV-2026-009"
+                  placeholder="Auto-generated (e.g. INV-2026-001)"
                   value={invForm.invoiceNumber}
                   onChange={(e) => setInvForm({ ...invForm, invoiceNumber: e.target.value })}
                   className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
@@ -750,10 +801,14 @@ export default function InvoicesPage() {
                       : 'Approval Required — Verification Flagged Issues'}
                   </h2>
                   <Pill
-                    variant={lastVerification.verification?.isRoutineAndValid ? 'yellow' : 'dark'}
+                    variant={
+                      lastVerification.verification?.isRoutineAndValid
+                        ? 'green'
+                        : getMatchStatusVariant(lastVerification.verification?.matchStatus)
+                    }
                     size="sm"
                   >
-                    {lastVerification.verification?.matchStatus || 'checked'}
+                    {(lastVerification.verification?.matchStatus || 'checked').replace(/_/g, ' ')}
                   </Pill>
                 </div>
                 <p className="mt-1 text-xs text-[#666666]">
@@ -839,9 +894,14 @@ export default function InvoicesPage() {
                     <div className="flex items-start gap-3">
                       <IconCircle icon={AlertTriangle} size="sm" />
                       <div>
-                        <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
+                          <Pill variant={getMatchStatusVariant(inv.matchStatus)} size="sm">
+                            {(inv.matchStatus || 'pending').replace(/_/g, ' ')}
+                          </Pill>
+                        </div>
                         <p className="text-xs text-[#666666]">
-                          {inv.invoiceNumber} · {inv.poNumber || 'No PO'} · {inv.matchStatus || 'pending'}
+                          {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
                         </p>
                       </div>
                     </div>
@@ -957,11 +1017,34 @@ export default function InvoicesPage() {
                   <div className="flex items-center gap-3">
                     <IconCircle icon={CreditCard} size="sm" />
                     <div>
-                      <p className="text-base font-black text-[#111111]">
-                        {pay.supplierName || 'Supplier'}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-black text-[#111111]">
+                          {pay.supplierName || 'Supplier'}
+                        </p>
+                        <Pill
+                          variant={pay.approvalStatus === 'rejected' ? 'red' : 'yellow'}
+                          size="sm"
+                        >
+                          {pay.approvalStatus === 'not_required' ? 'Auto-approved' : pay.approvalStatus}
+                        </Pill>
+                        <Pill
+                          variant={
+                            pay.paymentStatus === 'failed'
+                              ? 'red'
+                              : pay.paymentStatus === 'unknown'
+                              ? 'softYellow'
+                              : pay.paymentStatus === 'processing'
+                              ? 'blue'
+                              : 'muted'
+                          }
+                          size="sm"
+                        >
+                          {pay.paymentStatus}
+                        </Pill>
+                      </div>
                       <p className="text-xs text-[#666666]">
-                        {pay.invoiceNumber || pay.invoiceId} · Approval: {pay.approvalStatus} · Execution: {pay.paymentStatus}
+                        {pay.invoiceNumber || pay.invoiceId}
+                        {pay.poNumber ? ` · ${pay.poNumber}` : ''}
                       </p>
                     </div>
                   </div>
@@ -1084,7 +1167,7 @@ export default function InvoicesPage() {
             <h2 className="text-xl font-black text-[#111111]">
               Recent Completed Payments (Slips &amp; Email Status)
             </h2>
-            <Pill variant="white" size="sm">{completedPayments.length}</Pill>
+            <Pill variant="green" size="sm">{completedPayments.length}</Pill>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {completedPayments.map((pay) => (
@@ -1093,12 +1176,15 @@ export default function InvoicesPage() {
                   <div className="flex items-center gap-3">
                     <IconCircle icon={CheckCircle2} size="sm" />
                     <div>
-                      <p className="text-base font-black text-[#111111]">
-                        {pay.supplierName || 'Supplier'}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-black text-[#111111]">
+                          {pay.supplierName || 'Supplier'}
+                        </p>
+                        <Pill variant="green" size="sm">Paid</Pill>
+                      </div>
                       <p className="text-xs text-[#666666]">
                         {pay.invoiceNumber || pay.invoiceId}
-                        {pay.poNumber ? ` · ${pay.poNumber}` : ''} · Paid (Mock)
+                        {pay.poNumber ? ` · ${pay.poNumber}` : ''} · Mock
                       </p>
                     </div>
                   </div>
@@ -1204,7 +1290,7 @@ export default function InvoicesPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-base font-black text-[#111111]">{po.poNumber}</p>
-                        <Pill variant="white" size="sm">
+                        <Pill variant={getPoStatusVariant(po.orderStatus)} size="sm">
                           {(po.orderStatus || 'pending').replace(/_/g, ' ')}
                         </Pill>
                       </div>
@@ -1338,7 +1424,7 @@ export default function InvoicesPage() {
                     ? 'Paid'
                     : key === 'HELD'
                     ? 'Needs check'
-                    : 'Stopped';
+                    : 'Rejected';
                 return (
                   <button
                     key={key}
@@ -1416,7 +1502,7 @@ export default function InvoicesPage() {
                           {formatINR(inv.amount)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
-                          <StatusBadge decision={inv.decision} />
+                          <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
                         </td>
                         <td className="max-w-xs px-4 py-3.5 text-xs text-[#666666]">
                           {getLocalizedReason(inv, lang) || '—'}
@@ -1477,7 +1563,7 @@ export default function InvoicesPage() {
                       </p>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <StatusBadge decision={inv.decision} />
+                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
                       <div className="flex gap-1.5">
                         {(inv.decision === 'PAID' || inv.decision === 'APPROVED') && (
                           <Button

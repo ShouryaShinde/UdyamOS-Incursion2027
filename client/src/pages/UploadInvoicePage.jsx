@@ -31,7 +31,7 @@ const STEPS = [
 
 export default function UploadInvoicePage() {
   const navigate = useNavigate();
-  const { stock, suppliers, purchaseOrders, confirmInvoice, submitInvoice } = useAppData();
+  const { stock, suppliers, purchaseOrders, invoices, confirmInvoice, submitInvoice } = useAppData();
 
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
@@ -230,11 +230,17 @@ export default function UploadInvoicePage() {
       setErrorMsg('At least one active line item is required.');
       return;
     }
+    const extractedInvNumber =
+      typeof draft?.invoiceNumber === 'string' ? draft.invoiceNumber.trim() : '';
+    if (!extractedInvNumber) {
+      setErrorMsg('Extracted invoice is missing an invoice number.');
+      return;
+    }
     setErrorMsg('');
     setIsSubmittingPaymentCheck(true);
     try {
       await submitInvoice({
-        invoiceNumber: draft?.invoiceNumber || `INV-${Date.now()}`,
+        invoiceNumber: extractedInvNumber,
         supplierId: selectedSupplierId,
         purchaseOrderId: selectedPoId || null,
         invoiceDate: draft?.invoiceDate || new Date().toISOString().slice(0, 10),
@@ -489,6 +495,13 @@ export default function UploadInvoicePage() {
                     .filter(
                       (po) =>
                         !['completed', 'cancelled'].includes(po.orderStatus) &&
+                        !invoices.some(
+                          (inv) =>
+                            String(inv.purchaseOrderId?._id || inv.purchaseOrderId) ===
+                              String(po.id) &&
+                            ['approved', 'processing', 'paid'].includes(inv.paymentStatus) &&
+                            inv.matchStatus !== 'partially_matched'
+                        ) &&
                         (!selectedSupplierId ||
                           String(po.supplierIdValue) === String(selectedSupplierId))
                     )
@@ -574,9 +587,9 @@ export default function UploadInvoicePage() {
                               {line.skipped ? `${line.rawName} (Skipped)` : line.suggestedName}
                             </p>
                             {needsDecision ? (
-                              <Pill variant="dark" size="sm">Quick check</Pill>
+                              <Pill variant="yellow" size="sm">Quick check</Pill>
                             ) : !line.skipped ? (
-                              <Pill variant="yellow" size="sm">Matched</Pill>
+                              <Pill variant="green" size="sm">Matched</Pill>
                             ) : null}
                           </div>
                           <p className="mt-0.5 text-xs text-[#666666]">
@@ -783,7 +796,7 @@ export default function UploadInvoicePage() {
                         {change.before} → {change.after} {change.unit}
                       </p>
                     </div>
-                    <Pill variant="yellow" size="sm">+{change.added}</Pill>
+                    <Pill variant="green" size="sm">+{change.added}</Pill>
                   </div>
                 ))}
               </div>

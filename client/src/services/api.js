@@ -335,8 +335,10 @@ export async function getInvoices() {
 
 export async function createInvoice(payload) {
   try {
+    const trimmedInvNum =
+      typeof payload.invoiceNumber === 'string' ? payload.invoiceNumber.trim() : '';
     const body = {
-      invoiceNumber: payload.invoiceNumber,
+      ...(trimmedInvNum ? { invoiceNumber: trimmedInvNum } : {}),
       supplierId: payload.supplierId,
       purchaseOrderId: payload.purchaseOrderId || null,
       invoiceDate: payload.invoiceDate,
