@@ -5,11 +5,11 @@ export default function Card({
   ...props
 }) {
   const variants = {
-    default: 'bg-[#F5F6F1] border border-[#E4E4DF] text-[#111111]',
-    white: 'bg-white border border-[#E4E4DF] text-[#111111]',
-    dark: 'bg-[#111111] border border-[#111111] text-white',
-    yellow: 'bg-[#FFC914] border border-[#FFC914] text-[#111111]',
-    softYellow: 'bg-[#FFF4C2] border border-[#F0D975] text-[#111111]',
+    default: 'bg-card border border-border text-ink',
+    white: 'bg-surface border border-border text-ink',
+    dark: 'bg-emphasis border border-ink text-white',
+    yellow: 'bg-brand-yellow border border-brand-yellow text-brand-black',
+    softYellow: 'bg-brand-yellow-soft border border-gold-border text-ink',
   };
 
   return (

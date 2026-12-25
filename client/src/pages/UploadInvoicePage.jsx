@@ -205,10 +205,10 @@ export default function UploadInvoicePage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Pill>Upload Invoice</Pill>
-          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
             From bill to stock in seconds
           </h1>
-          <p className="mt-1 text-sm text-[#666666] sm:text-base">
+          <p className="mt-1 text-sm text-muted sm:text-base">
             Take a photo or upload a bill. Check any item that looks unsure, then confirm.
           </p>
         </div>
@@ -229,19 +229,19 @@ export default function UploadInvoicePage() {
               key={s.num}
               className={`flex items-center gap-2.5 rounded-full border px-4 py-2.5 text-xs font-bold sm:text-sm ${
                 active
-                  ? 'border-[#111111] bg-[#FFC914] text-[#111111]'
+                  ? 'border-brand-black bg-brand-yellow text-brand-black'
                   : done
-                  ? 'border-[#111111] bg-[#111111] text-white'
-                  : 'border-[#E4E4DF] bg-[#F5F6F1] text-[#666666]'
+                  ? 'border-ink bg-emphasis text-white'
+                  : 'border-border bg-card text-muted'
               }`}
             >
               <span
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black ${
                   active
-                    ? 'bg-[#111111] text-[#FFC914]'
+                    ? 'bg-emphasis text-brand-yellow'
                     : done
-                    ? 'bg-[#FFC914] text-[#111111]'
-                    : 'bg-white text-[#666666]'
+                    ? 'bg-brand-yellow text-brand-black'
+                    : 'bg-surface text-muted'
                 }`}
               >
                 {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : s.num}
@@ -254,7 +254,7 @@ export default function UploadInvoicePage() {
 
       {errorMsg && (
         <div
-          className="flex items-center gap-2.5 rounded-2xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]"
+          className="flex items-center gap-2.5 rounded-2xl border border-ink bg-brand-yellow-soft px-4 py-3 text-sm font-bold text-ink"
           role="alert"
         >
           <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} />
@@ -264,14 +264,14 @@ export default function UploadInvoicePage() {
 
       {step === 1 && (
         <Card className="p-5 sm:p-8">
-          <div className="mb-5 inline-flex rounded-xl border border-[#E4E4DF] bg-white p-1">
+          <div className="mb-5 inline-flex rounded-xl border border-border bg-surface p-1">
             <button
               type="button"
               onClick={() => setTab('upload')}
               className={`min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-bold transition-colors ${
                 tab === 'upload'
-                  ? 'bg-[#111111] text-white'
-                  : 'text-[#666666] hover:text-[#111111]'
+                  ? 'bg-emphasis text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Upload photo / PDF
@@ -281,8 +281,8 @@ export default function UploadInvoicePage() {
               onClick={() => setTab('text')}
               className={`min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-bold transition-colors ${
                 tab === 'text'
-                  ? 'bg-[#111111] text-white'
-                  : 'text-[#666666] hover:text-[#111111]'
+                  ? 'bg-emphasis text-white'
+                  : 'text-muted hover:text-ink'
               }`}
             >
               Paste text
@@ -299,8 +299,8 @@ export default function UploadInvoicePage() {
               onDrop={handleDrop}
               className={`flex min-h-[290px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
                 dragActive
-                  ? 'border-[#111111] bg-[#FFF4C2]'
-                  : 'border-[#C8C8C1] bg-white'
+                  ? 'border-ink bg-brand-yellow-soft'
+                  : 'border-control bg-surface'
               }`}
             >
               <input
@@ -326,10 +326,10 @@ export default function UploadInvoicePage() {
               />
 
               <IconCircle icon={UploadCloud} size="lg" />
-              <h2 className="mt-4 text-xl font-black text-[#111111]">
+              <h2 className="mt-4 text-xl font-black text-ink">
                 Drop your bill photo or PDF here
               </h2>
-              <p className="mt-1 text-sm text-[#666666]">
+              <p className="mt-1 text-sm text-muted">
                 Supports JPG, PNG, WEBP, or PDF up to 10 MB
               </p>
 
@@ -351,7 +351,7 @@ export default function UploadInvoicePage() {
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder="Paste a supplier bill message from WhatsApp or SMS here..."
-                className="w-full rounded-xl border border-[#E4E4DF] bg-white p-4 text-sm text-[#111111] placeholder:text-[#8A8A85] focus:border-[#111111] focus:outline-none"
+                className="w-full rounded-xl border border-border bg-surface p-4 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
               />
               <div className="flex justify-end">
                 <Button
@@ -376,30 +376,30 @@ export default function UploadInvoicePage() {
       {step === 3 && draft && (
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="p-5 lg:col-span-5">
-            <h2 className="text-lg font-black text-[#111111]">Bill summary</h2>
-            <div className="mt-4 space-y-2 rounded-xl border border-[#E4E4DF] bg-white p-4 text-sm">
+            <h2 className="text-lg font-black text-ink">Bill summary</h2>
+            <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
               <div className="flex justify-between gap-2">
-                <span className="text-[#666666]">Supplier</span>
-                <span className="font-bold text-[#111111] text-right">{draft.supplierName}</span>
+                <span className="text-muted">Supplier</span>
+                <span className="font-bold text-ink text-right">{draft.supplierName}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#666666]">Invoice #</span>
-                <span className="font-bold text-[#111111]">{draft.invoiceNumber}</span>
+                <span className="text-muted">Invoice #</span>
+                <span className="font-bold text-ink">{draft.invoiceNumber}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#666666]">Date</span>
-                <span className="font-bold text-[#111111]">{draft.invoiceDate}</span>
+                <span className="text-muted">Date</span>
+                <span className="font-bold text-ink">{draft.invoiceDate}</span>
               </div>
-              <div className="flex justify-between gap-2 border-t border-[#E4E4DF] pt-2">
-                <span className="font-bold text-[#111111]">Total</span>
-                <span className="text-lg font-black text-[#111111] tabular-nums">
+              <div className="flex justify-between gap-2 border-t border-border pt-2">
+                <span className="font-bold text-ink">Total</span>
+                <span className="text-lg font-black text-ink tabular-nums">
                   {formatINR(activeTotal)}
                 </span>
               </div>
             </div>
 
             {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E4DF] bg-white p-2">
+              <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface p-2">
                 <img
                   src={previewUrl}
                   alt="Uploaded bill preview"
@@ -409,9 +409,9 @@ export default function UploadInvoicePage() {
             )}
 
             {uploadedFileName.toLowerCase().endsWith('.pdf') && (
-              <div className="mt-4 flex items-center gap-3 rounded-xl border border-[#E4E4DF] bg-white p-4">
+              <div className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
                 <IconCircle icon={FileText} size="sm" />
-                <span className="truncate text-sm font-bold text-[#111111]">
+                <span className="truncate text-sm font-bold text-ink">
                   {uploadedFileName}
                 </span>
               </div>
@@ -421,14 +421,14 @@ export default function UploadInvoicePage() {
           <div className="space-y-4 lg:col-span-7">
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-black text-[#111111]">
+                <h2 className="text-lg font-black text-ink">
                   Found {lines.length} items.{' '}
                   {unresolvedCount > 0 ? (
-                    <span className="rounded-md bg-[#FFC914] px-2 py-0.5 text-base">
+                    <span className="rounded-md bg-brand-yellow text-brand-black px-2 py-0.5 text-base">
                       {unresolvedCount} {unresolvedCount === 1 ? 'needs' : 'need'} a quick check.
                     </span>
                   ) : (
-                    <span className="text-[#666666] font-bold">Ready to save.</span>
+                    <span className="text-muted font-bold">Ready to save.</span>
                   )}
                 </h2>
               </div>
@@ -441,16 +441,16 @@ export default function UploadInvoicePage() {
                       key={line.id}
                       className={`rounded-2xl border p-4 ${
                         needsDecision
-                          ? 'border-[#111111] bg-[#FFF4C2]'
+                          ? 'border-ink bg-brand-yellow-soft'
                           : line.skipped
-                          ? 'border-[#E4E4DF] bg-white opacity-60'
-                          : 'border-[#E4E4DF] bg-white'
+                          ? 'border-border bg-surface opacity-60'
+                          : 'border-border bg-surface'
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-base font-bold text-[#111111]">
+                            <p className="text-base font-bold text-ink">
                               {line.skipped ? `${line.rawName} (Skipped)` : line.suggestedName}
                             </p>
                             {needsDecision ? (
@@ -459,7 +459,7 @@ export default function UploadInvoicePage() {
                               <Pill variant="yellow" size="sm">Matched</Pill>
                             ) : null}
                           </div>
-                          <p className="mt-0.5 text-xs text-[#666666]">
+                          <p className="mt-0.5 text-xs text-muted">
                             Read as &ldquo;{line.rawName}&rdquo; · {formatINR(line.unitPrice)} each
                           </p>
                         </div>
@@ -475,9 +475,9 @@ export default function UploadInvoicePage() {
                               min="0"
                               value={line.qty}
                               onChange={(e) => handleQtyChange(line.id, e.target.value)}
-                              className="min-h-[40px] w-20 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-center text-sm font-black text-[#111111] tabular-nums focus:border-[#111111] focus:bg-white focus:outline-none"
+                              className="min-h-[40px] w-20 rounded-xl border border-border bg-card px-2.5 text-center text-sm font-black text-ink tabular-nums focus:border-ink focus:bg-surface focus:outline-none"
                             />
-                            <span className="min-w-[72px] text-right text-sm font-black text-[#111111] tabular-nums">
+                            <span className="min-w-[72px] text-right text-sm font-black text-ink tabular-nums">
                               {formatINR(line.qty * line.unitPrice)}
                             </span>
                           </div>
@@ -485,8 +485,8 @@ export default function UploadInvoicePage() {
                       </div>
 
                       {needsDecision && (
-                        <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-white p-3.5">
-                          <p className="text-sm font-bold text-[#111111]">
+                        <div className="mt-3 rounded-xl border border-border bg-surface p-3.5">
+                          <p className="text-sm font-bold text-ink">
                             Is &ldquo;{line.rawName}&rdquo; = {line.suggestedName}?
                           </p>
                           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -509,8 +509,8 @@ export default function UploadInvoicePage() {
                           </div>
 
                           {choosingLineId === line.id && (
-                            <div className="mt-3 border-t border-[#E4E4DF] pt-3">
-                              <label className="block text-xs font-bold text-[#666666]">
+                            <div className="mt-3 border-t border-border pt-3">
+                              <label className="block text-xs font-bold text-muted">
                                 Choose the right item or skip:
                               </label>
                               <select
@@ -520,7 +520,7 @@ export default function UploadInvoicePage() {
                                     handlePickDifferentStock(line.id, e.target.value);
                                   }
                                 }}
-                                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 text-sm font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                                className="mt-1.5 min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm font-bold text-ink focus:border-ink focus:outline-none"
                               >
                                 <option value="" disabled>
                                   Select item from your stock...
@@ -541,8 +541,8 @@ export default function UploadInvoicePage() {
                 })}
               </div>
 
-              <div className="mt-5 flex flex-col gap-3 border-t border-[#E4E4DF] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-[#666666]">
+              <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted">
                   {unresolvedCount > 0
                     ? `Confirm ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'item' : 'items'} to continue.`
                     : 'Everything looks good. Ready to update stock.'}
@@ -566,15 +566,15 @@ export default function UploadInvoicePage() {
         <Card className="p-6 sm:p-8">
           <div className="mx-auto max-w-2xl text-center">
             <IconCircle icon={Check} size="lg" className="mx-auto" />
-            <div className="mx-auto mt-4 w-fit rounded-xl bg-[#FFF4C2] px-4 py-1.5 text-sm font-bold text-[#111111]">
+            <div className="mx-auto mt-4 w-fit rounded-xl bg-brand-yellow-soft px-4 py-1.5 text-sm font-bold text-ink">
               {stockChanges.length > 0 ? 'Stock updated.' : 'Invoice uploaded.'}
             </div>
-            <h2 className="mt-3 text-3xl font-black text-[#111111]">
+            <h2 className="mt-3 text-3xl font-black text-ink">
               {stockChanges.length > 0
                 ? 'All set! Your inventory is up to date.'
                 : 'Your bill has been saved.'}
             </h2>
-            <p className="mt-1.5 text-sm text-[#666666]">
+            <p className="mt-1.5 text-sm text-muted">
               {stockChanges.length > 0
                 ? `Invoice ${draft?.invoiceNumber || ''} was saved and your stock counts were updated safely.`
                 : uploadedFile?.originalName
@@ -583,7 +583,7 @@ export default function UploadInvoicePage() {
             </p>
 
             {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
-              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-[#E4E4DF] bg-white p-2">
+              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-border bg-surface p-2">
                 <img
                   src={previewUrl}
                   alt="Uploaded bill"
@@ -593,15 +593,15 @@ export default function UploadInvoicePage() {
             )}
 
             {stockChanges.length > 0 && (
-              <div className="mt-6 overflow-hidden rounded-2xl border border-[#E4E4DF] bg-white text-left">
+              <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface text-left">
                 {stockChanges.map((change) => (
                   <div
                     key={change.id}
-                    className="flex items-center justify-between gap-3 border-b border-[#E4E4DF] px-5 py-3.5 last:border-b-0"
+                    className="flex items-center justify-between gap-3 border-b border-border px-5 py-3.5 last:border-b-0"
                   >
                     <div>
-                      <p className="text-sm font-bold text-[#111111]">{change.name}</p>
-                      <p className="text-xs text-[#666666] tabular-nums">
+                      <p className="text-sm font-bold text-ink">{change.name}</p>
+                      <p className="text-xs text-muted tabular-nums">
                         {change.before} → {change.after} {change.unit}
                       </p>
                     </div>

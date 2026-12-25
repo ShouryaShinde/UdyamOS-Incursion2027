@@ -2,6 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Apply the saved palette before the first paint.
+      try {
+        if (localStorage.getItem('udyamos_theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch {
+        // Storage may be disabled. Keep the light default.
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>UdyamOS — Your Business, Simplified.</title>
@@ -12,7 +22,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-white text-[#111111] antialiased selection:bg-[#FFC914] selection:text-[#111111]">
+  <body class="antialiased selection:bg-brand-yellow selection:text-brand-black">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

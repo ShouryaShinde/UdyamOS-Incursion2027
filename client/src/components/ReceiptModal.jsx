@@ -20,25 +20,25 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
   if (!open || !invoice) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/45 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/45 p-4">
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E4E4DF] bg-white"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-surface"
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-[#E4E4DF] bg-[#FFC914] px-5 py-4 text-[#111111]">
+        <div className="flex items-center justify-between border-b border-border bg-brand-yellow px-5 py-4 text-brand-black">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]">
               {mode === 'receipt' ? 'Payment Receipt' : 'Bill Checks'}
             </p>
-            <h3 className="text-lg font-black text-[#111111]">
+            <h3 className="text-lg font-black text-brand-black">
               {invoice.invoiceNumber}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#111111] text-white"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-emphasis text-white"
             aria-label="Close"
           >
             <X className="h-4 w-4" strokeWidth={2.2} />
@@ -47,41 +47,41 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
 
         {mode === 'receipt' ? (
           <div className="p-5">
-            <div className="flex items-center justify-between rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] p-4">
+            <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
                 <IconCircle icon={CheckCircle2} size="md" />
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#666666]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted">
                     Paid
                   </p>
-                  <p className="text-sm font-bold text-[#111111]">
+                  <p className="text-sm font-bold text-ink">
                     {invoice.razorpayPayoutId || 'Recorded'}
                   </p>
                 </div>
               </div>
-              <p className="text-2xl font-black text-[#111111] tabular-nums">
+              <p className="text-2xl font-black text-ink tabular-nums">
                 {formatINR(invoice.amount)}
               </p>
             </div>
 
-            <dl className="mt-4 divide-y divide-[#E4E4DF] rounded-2xl border border-[#E4E4DF] bg-white text-sm">
+            <dl className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface text-sm">
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Supplier</dt>
-                <dd className="font-bold text-[#111111]">{invoice.supplierName || '—'}</dd>
+                <dt className="text-muted">Supplier</dt>
+                <dd className="font-bold text-ink">{invoice.supplierName || '—'}</dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Order #</dt>
-                <dd className="font-bold text-[#111111]">{invoice.poNumber || '—'}</dd>
+                <dt className="text-muted">Order #</dt>
+                <dd className="font-bold text-ink">{invoice.poNumber || '—'}</dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Bank</dt>
-                <dd className="font-bold text-[#111111]">
+                <dt className="text-muted">Bank</dt>
+                <dd className="font-bold text-ink">
                   {[invoice.bankName, maskAccount(invoice.bankAccount)].filter(Boolean).join(' ') || '—'}
                 </dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Date</dt>
-                <dd className="font-bold text-[#111111]">
+                <dt className="text-muted">Date</dt>
+                <dd className="font-bold text-ink">
                   {formatDateTime(invoice.timestamp || invoice.createdAt)}
                 </dd>
               </div>
@@ -99,14 +99,14 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
           </div>
         ) : (
           <div className="p-5">
-            <div className="flex items-center justify-between rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] px-4 py-3">
+            <div className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
               <div>
-                <p className="font-bold text-[#111111]">{invoice.supplierName}</p>
-                <p className="text-xs text-[#666666]">
+                <p className="font-bold text-ink">{invoice.supplierName}</p>
+                <p className="text-xs text-muted">
                   {invoice.invoiceNumber} · {invoice.poNumber || 'No PO'}
                 </p>
               </div>
-              <p className="text-lg font-black text-[#111111] tabular-nums">
+              <p className="text-lg font-black text-ink tabular-nums">
                 {formatINR(invoice.amount)}
               </p>
             </div>
@@ -117,8 +117,8 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
                   key={check.rule}
                   className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm ${
                     check.status === 'pass'
-                      ? 'border-[#E4E4DF] bg-[#F5F6F1] text-[#111111]'
-                      : 'border-[#111111] bg-[#FFF4C2] text-[#111111]'
+                      ? 'border-border bg-card text-ink'
+                      : 'border-ink bg-brand-yellow-soft text-ink'
                   }`}
                 >
                   {check.status === 'pass' ? (
@@ -130,14 +130,14 @@ export default function ReceiptModal({ modalState, onClose, lang }) {
                   )}
                   <div>
                     <p className="font-bold">{check.rule}</p>
-                    <p className="text-xs text-[#666666]">{check.detail}</p>
+                    <p className="text-xs text-muted">{check.detail}</p>
                   </div>
                 </div>
               ))}
             </div>
 
             {getLocalizedReason(invoice, lang) && (
-              <p className="mt-4 rounded-xl border border-[#E4E4DF] bg-white px-4 py-3 text-xs text-[#111111]">
+              <p className="mt-4 rounded-xl border border-border bg-surface px-4 py-3 text-xs text-ink">
                 {getLocalizedReason(invoice, lang)}
               </p>
             )}

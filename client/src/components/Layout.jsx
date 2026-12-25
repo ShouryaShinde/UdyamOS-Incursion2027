@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import Logo from './Logo';
+import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { LANGUAGES } from '../i18n/translations';
@@ -33,13 +34,13 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-white text-[#111111]">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E4E4DF] bg-[#F5F6F1] lg:flex">
-        <div className="border-b border-[#E4E4DF] px-5 py-5">
+    <div className="flex min-h-screen bg-surface text-ink">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
+        <div className="border-b border-border px-5 py-5">
           <NavLink to="/" className="inline-block">
             <Logo />
           </NavLink>
-          <p className="mt-1.5 text-xs font-bold text-[#666666]">
+          <p className="mt-1.5 text-xs font-bold text-muted">
             Your Business, Simplified.
           </p>
         </div>
@@ -61,8 +62,8 @@ export default function Layout({ children }) {
                 className={({ isActive }) =>
                   `flex min-h-[46px] items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors ${
                     isActive
-                      ? 'bg-[#FFC914] text-[#111111]'
-                      : 'text-[#111111] hover:bg-white'
+                      ? 'bg-brand-yellow text-brand-black'
+                      : 'text-ink hover:bg-surface'
                   }`
                 }
               >
@@ -71,7 +72,7 @@ export default function Layout({ children }) {
                     <span className="flex items-center gap-3">
                       <span
                         className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                          isActive ? 'bg-[#111111] text-[#FFC914]' : 'bg-white text-[#111111] border border-[#E4E4DF]'
+                          isActive ? 'bg-emphasis text-brand-yellow' : 'bg-surface text-ink border border-border'
                         }`}
                       >
                         <Icon className="h-4 w-4" strokeWidth={2} />
@@ -82,8 +83,8 @@ export default function Layout({ children }) {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                           isActive
-                            ? 'bg-[#111111] text-white'
-                            : 'bg-[#FFC914] text-[#111111]'
+                            ? 'bg-emphasis text-white'
+                            : 'bg-brand-yellow text-brand-black'
                         }`}
                       >
                         {badge}
@@ -96,19 +97,19 @@ export default function Layout({ children }) {
           })}
         </nav>
 
-        <div className="space-y-3 border-t border-[#E4E4DF] p-4">
-          <div className="rounded-xl border border-[#E4E4DF] bg-white p-3">
-            <p className="truncate text-sm font-bold text-[#111111]">
+        <div className="space-y-3 border-t border-border p-4">
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <p className="truncate text-sm font-bold text-ink">
               {user?.shopname || user?.businessName || user?.name || 'Shop Owner'}
             </p>
-            <p className="truncate text-xs text-[#666666]">
+            <p className="truncate text-xs text-muted">
               {user?.email || user?.phone || ''}
             </p>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm font-bold text-[#111111] transition-colors hover:bg-[#111111] hover:text-white"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink transition-colors hover:bg-emphasis hover:text-white"
           >
             <LogOut className="h-4 w-4" strokeWidth={2} />
             Log out
@@ -117,19 +118,20 @@ export default function Layout({ children }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E4E4DF] bg-white px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" className="lg:hidden">
               <Logo compact />
             </NavLink>
-            <span className="truncate text-sm font-bold text-[#111111] sm:text-base">
+            <span className="truncate text-sm font-bold text-ink sm:text-base">
               {user?.shopname || user?.businessName || 'UdyamOS'}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <div
-              className="hidden items-center rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-0.5 sm:inline-flex"
+              className="hidden items-center rounded-xl border border-border bg-card p-0.5 sm:inline-flex"
               role="group"
               aria-label="Language"
             >
@@ -142,8 +144,8 @@ export default function Layout({ children }) {
                     onClick={() => setLang(item.code)}
                     className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#666666] hover:text-[#111111]'
+                        ? 'bg-emphasis text-white'
+                        : 'text-muted hover:text-ink'
                     }`}
                   >
                     {item.label}
@@ -155,7 +157,7 @@ export default function Layout({ children }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white text-[#111111] hover:bg-[#F5F6F1] lg:hidden"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-card lg:hidden"
               aria-label="Log out"
               title="Log out"
             >
@@ -170,7 +172,7 @@ export default function Layout({ children }) {
       </div>
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-[#E4E4DF] bg-white px-1 py-1.5 lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-border bg-surface px-1 py-1.5 lg:hidden"
         aria-label="Mobile navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -182,7 +184,7 @@ export default function Layout({ children }) {
               end={item.end}
               className={({ isActive }) =>
                 `flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-bold transition-colors ${
-                  isActive ? 'bg-[#FFC914] text-[#111111]' : 'text-[#666666]'
+                  isActive ? 'bg-brand-yellow text-brand-black' : 'text-muted'
                 }`
               }
             >
@@ -199,15 +201,15 @@ export default function Layout({ children }) {
         <div
           className={`fixed bottom-20 right-4 z-50 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold lg:bottom-6 lg:right-6 ${
             toast.tone === 'error'
-              ? 'border-[#111111] bg-[#111111] text-white'
-              : 'border-[#111111] bg-[#111111] text-white'
+              ? 'border-ink bg-emphasis text-white'
+              : 'border-ink bg-emphasis text-white'
           }`}
           role="status"
         >
           {toast.tone === 'error' ? (
-            <AlertCircle className="h-4 w-4 shrink-0 text-[#FFC914]" strokeWidth={2} />
+            <AlertCircle className="h-4 w-4 shrink-0 text-brand-yellow" strokeWidth={2} />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FFC914]" strokeWidth={2} />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-brand-yellow" strokeWidth={2} />
           )}
           <span>{toast.message}</span>
         </div>
