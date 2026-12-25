@@ -83,11 +83,7 @@ export default function ReceiptModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/45 p-4">
       <div
-<<<<<<< HEAD
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-surface"
-=======
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E4E4DF] bg-white"
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface"
         role="dialog"
         aria-modal="true"
       >
@@ -116,16 +112,8 @@ export default function ReceiptModal({
               <div className="flex items-center gap-3">
                 <IconCircle icon={CheckCircle2} size="md" />
                 <div>
-<<<<<<< HEAD
                   <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                    Paid
-                  </p>
-                  <p className="text-sm font-bold text-ink">
-                    {invoice.razorpayPayoutId || 'Recorded'}
-=======
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#666666]">
                     {isSettled ? 'Paid (Mock)' : invoice.paymentStatus || invoice.decision || 'Approved'}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                   </p>
                   <p className="text-xs font-bold text-[#111111]">{txRef}</p>
                 </div>
@@ -135,14 +123,8 @@ export default function ReceiptModal({
               </p>
             </div>
 
-<<<<<<< HEAD
-            <dl className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface text-sm">
-              <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">Supplier</dt>
-                <dd className="font-bold text-ink">{invoice.supplierName || '—'}</dd>
-=======
             {slipEmail && (
-              <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#FFF4C2] px-3.5 py-2.5 text-xs text-[#111111]">
+              <div className="mt-3 rounded-xl border border-border bg-brand-yellow-soft px-3.5 py-2.5 text-xs text-ink">
                 <p className="font-bold">
                   {slipEmail.status === 'sent'
                     ? `Slip emailed to ${slipEmail.recipient} (${slipEmail.transportMode || 'email'})`
@@ -163,40 +145,40 @@ export default function ReceiptModal({
               </div>
             )}
 
-            <div className="mt-4 rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5 text-xs">
-              <p className="text-[11px] font-black uppercase tracking-wider text-[#666666]">
+            <div className="mt-4 rounded-2xl border border-border bg-card p-3.5 text-xs">
+              <p className="text-[11px] font-black uppercase tracking-wider text-muted">
                 Paid From (Shop Owner)
               </p>
-              <p className="mt-1 text-sm font-black text-[#111111]">
+              <p className="mt-1 text-sm font-black text-ink">
                 {payer.shopName || payer.accountHolderName || 'Shop Owner'}
               </p>
               {payer.accountHolderName && payer.accountHolderName !== payer.shopName && (
-                <p className="text-[#111111]">Holder: {payer.accountHolderName}</p>
+                <p className="text-ink">Holder: {payer.accountHolderName}</p>
               )}
-              <p className="mt-0.5 text-[#666666]">
+              <p className="mt-0.5 text-muted">
                 {[payer.bankName, maskAccount(payer.accountNumber), payer.ifscCode]
                   .filter((v) => v && v !== '—')
                   .join(' · ') || 'No shop bank details added yet (edit via Shop Bank)'}
               </p>
-              {payer.upiId && <p className="text-[#666666]">UPI: {payer.upiId}</p>}
+              {payer.upiId && <p className="text-muted">UPI: {payer.upiId}</p>}
             </div>
 
-            <dl className="mt-4 divide-y divide-[#E4E4DF] rounded-2xl border border-[#E4E4DF] bg-white text-sm">
+            <dl className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface text-sm">
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Paid To (Supplier)</dt>
-                <dd className="font-bold text-[#111111]">
+                <dt className="text-muted">Paid To (Supplier)</dt>
+                <dd className="font-bold text-ink">
                   {invoice.supplierName || payee.accountHolderName || '—'}
                 </dd>
               </div>
               {invoice.supplierEmail && (
                 <div className="flex justify-between gap-2 px-4 py-3">
-                  <dt className="text-[#666666]">Supplier Email</dt>
-                  <dd className="font-bold text-[#111111]">{invoice.supplierEmail}</dd>
+                  <dt className="text-muted">Supplier Email</dt>
+                  <dd className="font-bold text-ink">{invoice.supplierEmail}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">Beneficiary Bank</dt>
-                <dd className="font-bold text-[#111111]">
+                <dt className="text-muted">Beneficiary Bank</dt>
+                <dd className="font-bold text-ink">
                   {[
                     payee.bankName || invoice.bankName,
                     maskAccount(payee.accountNumber || invoice.bankAccount),
@@ -206,34 +188,21 @@ export default function ReceiptModal({
                 </dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-[#666666]">IFSC</dt>
-                <dd className="font-bold text-[#111111]">
+                <dt className="text-muted">IFSC</dt>
+                <dd className="font-bold text-ink">
                   {payee.ifscCode || invoice.ifsc || '—'}
                 </dd>
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
                 <dt className="text-muted">Order #</dt>
                 <dd className="font-bold text-ink">{invoice.poNumber || '—'}</dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-<<<<<<< HEAD
-                <dt className="text-muted">Bank</dt>
-                <dd className="font-bold text-ink">
-                  {[invoice.bankName, maskAccount(invoice.bankAccount)].filter(Boolean).join(' ') || '—'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2 px-4 py-3">
                 <dt className="text-muted">Date</dt>
                 <dd className="font-bold text-ink">
-                  {formatDateTime(invoice.timestamp || invoice.createdAt)}
-=======
-                <dt className="text-[#666666]">Date</dt>
-                <dd className="font-bold text-[#111111]">
                   {formatDateTime(
                     invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt
                   )}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                 </dd>
               </div>
             </dl>
