@@ -1,5 +1,6 @@
 ocr-engine/venv/
 ocr-engine/__pycache__/
+uploads/
 # Logs
 logs
 *.log

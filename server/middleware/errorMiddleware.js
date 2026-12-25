@@ -40,6 +40,19 @@ export const errorHandler = (err, _req, res, _next) => {
         });
     }
 
+    if (err?.name === "MulterError") {
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(413).json({
+                success: false,
+                message: "Uploaded file is too large. Maximum allowed size is 10 MB."
+            });
+        }
+        return res.status(400).json({
+            success: false,
+            message: err.message || "Invalid file upload."
+        });
+    }
+
     console.error("Unhandled Server Error:", err);
     return res.status(500).json({
         success: false,

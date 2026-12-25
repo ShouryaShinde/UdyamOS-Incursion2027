@@ -10,9 +10,9 @@ shop owner process supplier invoices, compare them with purchase orders,
 verify supplier payment details, enforce a weekly payment budget, and
 execute approved payments in a controlled test environment.
 
-The system uses synthetic suppliers, synthetic invoices, mock payment
-execution, and test data only. It must not initiate real bank transfers
-or handle real banking credentials.
+The system uses synthetic suppliers, synthetic invoices, dummy payer and
+payee details, and mock payment execution with test data only. It must
+not initiate real bank transfers or handle real banking credentials.
 
 ## 2. Core Problem
 
@@ -113,13 +113,16 @@ controls and owner approval for unusual cases.
 
 ### Payment execution
 
--   Use mock payment mode only.
+-   Use mock payment mode only (with dummy shop-owner payer and supplier
+    payee bank details).
 -   Separate the overall payment record from individual execution
     attempts.
 -   Use a unique idempotency key for each attempt.
 -   Do not blindly retry an attempt whose result is unknown; reconcile
     its status first.
 -   Keep approval status separate from payment execution status.
+-   Generate a downloadable payment slip with Shop Owner and Supplier
+    details and email it to the supplier on confirmed payment success.
 
 ### Auditability
 
@@ -218,8 +221,13 @@ rounded.
 
 ## 9. Current Implementation Stage
 
-The project is in the backend data-modeling stage. The initial
-eight-collection architecture is:
+The eight-collection Mongoose schema layer, deterministic verification
+engine, atomic weekly-budget service, audit-log service, and core REST
+controllers/routes (`/api/auth`, `/api/suppliers`, `/api/purchase-orders`,
+`/api/invoices`, `/api/budgets`, `/api/payments`, `/api/audit-logs`) are
+implemented, alongside frontend auth and supplier/PO/invoice/budget forms.
+
+The eight collections are:
 
 1.  User
 2.  Supplier
@@ -230,8 +238,8 @@ eight-collection architecture is:
 7.  WeeklyBudget
 8.  AuditLog
 
-The immediate priority is to finalize these Mongoose schemas and indexes
-before implementing controllers and routes.
+Remaining integration work covers plugging in structured LLM invoice
+extraction JSON into the verification and payment pipeline.
 
 ## 10. Development Principles
 

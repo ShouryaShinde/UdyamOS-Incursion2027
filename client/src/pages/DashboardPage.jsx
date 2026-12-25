@@ -37,14 +37,24 @@ function SalesTooltip({ active, payload, label }) {
   );
 }
 
-function StatusBadge({ decision }) {
+function StatusBadge({ decision, paymentStatus }) {
   if (decision === 'PAID') {
-    return <Pill variant="yellow" size="sm">Paid</Pill>;
+    return <Pill variant="green" size="sm">Paid</Pill>;
+  }
+  if (decision === 'APPROVED') {
+    return <Pill variant="yellow" size="sm">Approved</Pill>;
+  }
+  if (decision === 'PROCESSING') {
+    return <Pill variant="blue" size="sm">Processing</Pill>;
   }
   if (decision === 'HELD') {
-    return <Pill variant="dark" size="sm">Needs check</Pill>;
+    return <Pill variant="softYellow" size="sm">Needs check</Pill>;
   }
-  return <Pill variant="muted" size="sm">Stopped</Pill>;
+  return (
+    <Pill variant="red" size="sm">
+      {paymentStatus === 'failed' ? 'Failed' : 'Rejected'}
+    </Pill>
+  );
 }
 
 export default function DashboardPage() {
@@ -64,7 +74,11 @@ export default function DashboardPage() {
   if (isLoading) return <LoadingState label="Loading your dashboard..." />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
-  const budgetLeft = budget ? Math.max(0, budget.limit - budget.spent) : 0;
+  const budgetLeft = budget
+    ? budget.available !== undefined
+      ? budget.available
+      : Math.max(0, budget.limit - (budget.reserved || 0) - budget.spent)
+    : 0;
   const recentInvoices = invoices.slice(0, 5);
   const lowPreview =
     lowStockItems.length > 0
@@ -297,7 +311,7 @@ export default function DashboardPage() {
                         {formatINR(inv.amount)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <StatusBadge decision={inv.decision} />
+                        <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
                       </td>
                     </tr>
                   ))}
@@ -326,7 +340,7 @@ export default function DashboardPage() {
                       {formatINR(inv.amount)}
                     </p>
                     <div className="mt-1">
-                      <StatusBadge decision={inv.decision} />
+                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
                     </div>
                   </div>
                 </button>

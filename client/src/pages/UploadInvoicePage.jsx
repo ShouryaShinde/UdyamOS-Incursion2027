@@ -11,26 +11,35 @@ import {
   Package,
   AlertCircle,
   LayoutDashboard,
+  Copy,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Pill from '../components/ui/Pill';
 import Button from '../components/ui/Button';
 import IconCircle from '../components/ui/IconCircle';
 import { LoadingState } from '../components/ui/StateViews';
-import { uploadInvoice } from '../services/api';
+import { extractInvoiceOCR, resolveAssetUrl, uploadInvoice } from '../services/api';
 import { useAppData } from '../context/AppDataContext';
-import { formatINR } from '../utils/format';
+import { formatINR, formatShortDate } from '../utils/format';
 
 const STEPS = [
   { num: 1, label: 'Upload' },
   { num: 2, label: 'Extract' },
-  { num: 3, label: 'Confirm' },
-  { num: 4, label: 'Update stock' },
+  { num: 3, label: 'Review' },
+  { num: 4, label: 'Done' },
 ];
+
+function paiseToInputRupees(paise) {
+  if (!Number.isFinite(Number(paise))) return '';
+  const rupees = Number(paise) / 100;
+  return Number.isInteger(rupees) ? String(rupees) : rupees.toFixed(2);
+}
 
 export default function UploadInvoicePage() {
   const navigate = useNavigate();
-  const { stock, confirmInvoice } = useAppData();
+  const { stock, suppliers, purchaseOrders, invoices, confirmInvoice, submitInvoice } = useAppData();
 
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
@@ -47,10 +56,24 @@ export default function UploadInvoicePage() {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [ocrResult, setOcrResult] = useState(null);
+  const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const [showRawOcr, setShowRawOcr] = useState(false);
+  const [invoiceImageUrl, setInvoiceImageUrl] = useState(null);
+  const [extractedInvoiceNumber, setExtractedInvoiceNumber] = useState('');
+  const [extractedSupplierName, setExtractedSupplierName] = useState('');
+  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [includeExtractedBankDetails, setIncludeExtractedBankDetails] = useState(false);
   const [draft, setDraft] = useState(null);
   const [lines, setLines] = useState([]);
   const [stockChanges, setStockChanges] = useState([]);
   const [choosingLineId, setChoosingLineId] = useState(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [selectedPoId, setSelectedPoId] = useState('');
+  const [dueDate, setDueDate] = useState(() =>
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+  const [isSubmittingPaymentCheck, setIsSubmittingPaymentCheck] = useState(false);
 
   const revokePreview = (url) => {
     if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
@@ -61,17 +84,32 @@ export default function UploadInvoicePage() {
     setPreviewUrl(null);
     setUploadedFile(null);
     setUploadedFileName('');
+    setOcrResult(null);
+    setCopiedTranscript(false);
+    setShowRawOcr(false);
+    setInvoiceImageUrl(null);
+    setExtractedInvoiceNumber('');
+    setExtractedSupplierName('');
+    setInvoiceDate(new Date().toISOString().slice(0, 10));
+    setIncludeExtractedBankDetails(false);
     setDraft(null);
     setLines([]);
     setStockChanges([]);
     setErrorMsg('');
     setPasteText('');
     setChoosingLineId(null);
+    setSelectedSupplierId('');
+    setSelectedPoId('');
     setStep(1);
   };
 
   const runExtraction = async ({ file, text }) => {
     setErrorMsg('');
+    setOcrResult(null);
+    setCopiedTranscript(false);
+    setShowRawOcr(false);
+    setInvoiceImageUrl(null);
+    setIncludeExtractedBankDetails(false);
     setIsReading(true);
     setStep(2);
 
@@ -86,15 +124,81 @@ export default function UploadInvoicePage() {
     }
 
     try {
-      const res = await uploadInvoice({ file, text });
+      if (file) {
+        const res = await extractInvoiceOCR(file);
+        setOcrResult(res);
+        setInvoiceImageUrl(res.invoiceImageUrl || null);
+        setUploadedFile({
+          originalName: res.filename || file.name,
+          url: res.invoiceImageUrl || null,
+        });
+
+        const sd = res.structuredData;
+        if (sd) {
+          setExtractedInvoiceNumber(sd.invoiceNumber || '');
+          setExtractedSupplierName(sd.supplierName || '');
+          setInvoiceDate(sd.invoiceDate || new Date().toISOString().slice(0, 10));
+          setDueDate(
+            sd.dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+          );
+
+          // Pre-select supplier only when there is a clear name match (owner can always change it)
+          if (sd.supplierName) {
+            const needle = sd.supplierName.trim().toLowerCase();
+            const matchedSupplier = suppliers.find(
+              (s) =>
+                s.name.trim().toLowerCase() === needle ||
+                s.name.trim().toLowerCase().includes(needle) ||
+                needle.includes(s.name.trim().toLowerCase())
+            );
+            setSelectedSupplierId(matchedSupplier ? matchedSupplier.id : '');
+          } else {
+            setSelectedSupplierId('');
+          }
+
+          const mappedItems = Array.isArray(sd.items)
+            ? sd.items.map((item, idx) => {
+                const unitPriceRupees = Number(paiseToInputRupees(item.unitPricePaise)) || 0;
+                const qty = Number(item.quantity) || 1;
+                return {
+                  id: `llm-item-${idx}-${Date.now()}`,
+                  rawName: item.productName,
+                  suggestedName: item.productName,
+                  qty,
+                  unitPrice: unitPriceRupees,
+                  total: qty * unitPriceRupees,
+                  skipped: false,
+                  resolved: true,
+                  confirmed: true,
+                };
+              })
+            : [];
+
+          setDraft({
+            source: 'ollama',
+            invoiceNumber: sd.invoiceNumber || '',
+            supplierName: sd.supplierName || '',
+            invoiceDate: sd.invoiceDate || new Date().toISOString().slice(0, 10),
+            totalAmountPaise: sd.totalAmountPaise ?? 0,
+            llmReportedTotalPaise: sd.llmReportedTotalPaise ?? null,
+            totalMismatch: Boolean(sd.totalMismatch),
+            bankDetails: sd.bankDetails || null,
+            items: mappedItems,
+          });
+          setLines(mappedItems);
+          setStep(3);
+          return;
+        }
+
+        setDraft(null);
+        setLines([]);
+        setStep(4);
+        return;
+      }
+
+      const res = await uploadInvoice({ text });
       if (res.file) {
         setUploadedFile(res.file);
-        if (res.file.url && file) {
-          setPreviewUrl((prev) => {
-            revokePreview(prev);
-            return res.file.url;
-          });
-        }
       }
       if (res.draft && Array.isArray(res.draft.items) && res.draft.items.length > 0) {
         setDraft(res.draft);
@@ -180,6 +284,41 @@ export default function UploadInvoicePage() {
     );
   };
 
+  const handleUnitPriceChange = (lineId, nextPrice) => {
+    const unitPrice = Math.max(0, Number(nextPrice) || 0);
+    setLines((prev) =>
+      prev.map((l) => (l.id === lineId ? { ...l, unitPrice, total: l.qty * unitPrice } : l))
+    );
+  };
+
+  const handleItemNameChange = (lineId, nextName) => {
+    setLines((prev) =>
+      prev.map((l) => (l.id === lineId ? { ...l, suggestedName: nextName, rawName: nextName } : l))
+    );
+  };
+
+  const handleAddLineItem = () => {
+    const nextId = `manual-item-${Date.now()}`;
+    setLines((prev) => [
+      ...prev,
+      {
+        id: nextId,
+        rawName: '',
+        suggestedName: '',
+        qty: 1,
+        unitPrice: 0,
+        total: 0,
+        skipped: false,
+        resolved: true,
+        confirmed: true,
+      },
+    ]);
+  };
+
+  const handleRemoveLineItem = (lineId) => {
+    setLines((prev) => prev.filter((l) => l.id !== lineId));
+  };
+
   const handleFinalConfirm = async () => {
     setErrorMsg('');
     setIsConfirming(true);
@@ -194,6 +333,76 @@ export default function UploadInvoicePage() {
       setIsConfirming(false);
     }
   };
+
+  const handleSubmitForPaymentVerification = async () => {
+    if (!selectedSupplierId) {
+      setErrorMsg('Please select a supplier before submitting for payment verification.');
+      return;
+    }
+    const activeLines = lines
+      .filter((l) => !l.skipped && Number(l.qty) > 0 && (l.suggestedName || l.rawName || '').trim())
+      .map((l) => ({
+        productName: (l.suggestedName || l.rawName).trim(),
+        quantity: Number(l.qty),
+        unitPrice: Number(l.unitPrice) || 0,
+      }));
+    if (activeLines.length === 0) {
+      setErrorMsg('At least one active line item with a product name is required.');
+      return;
+    }
+    const finalInvNumber =
+      draft?.source === 'ollama'
+        ? extractedInvoiceNumber.trim()
+        : typeof draft?.invoiceNumber === 'string'
+        ? draft.invoiceNumber.trim()
+        : '';
+    if (!finalInvNumber) {
+      setErrorMsg('Please enter the invoice number before saving.');
+      return;
+    }
+    const bankDetailsToSend =
+      includeExtractedBankDetails && draft?.bankDetails
+        ? {
+            ...(draft.bankDetails.accountHolderName
+              ? { accountHolderName: draft.bankDetails.accountHolderName }
+              : {}),
+            ...(draft.bankDetails.accountNumber
+              ? { accountNumber: draft.bankDetails.accountNumber }
+              : {}),
+            ...(draft.bankDetails.ifscCode
+              ? { ifscCode: draft.bankDetails.ifscCode }
+              : {}),
+            ...(draft.bankDetails.bankName
+              ? { bankName: draft.bankDetails.bankName }
+              : {}),
+          }
+        : null;
+    setErrorMsg('');
+    setIsSubmittingPaymentCheck(true);
+    try {
+      await submitInvoice({
+        invoiceNumber: finalInvNumber,
+        supplierId: selectedSupplierId,
+        purchaseOrderId: selectedPoId || null,
+        invoiceDate:
+          draft?.source === 'ollama'
+            ? invoiceDate
+            : draft?.invoiceDate || new Date().toISOString().slice(0, 10),
+        dueDate,
+        items: activeLines,
+        invoiceImageUrl: invoiceImageUrl || uploadedFile?.url || null,
+        extractedData: ocrResult?.structuredData || null,
+        ...(bankDetailsToSend ? { extractedBankDetails: bankDetailsToSend } : {}),
+      });
+      navigate('/invoices');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not submit invoice for payment verification.');
+    } finally {
+      setIsSubmittingPaymentCheck(false);
+    }
+  };
+
+  const displayPreviewUrl = invoiceImageUrl ? resolveAssetUrl(invoiceImageUrl) : previewUrl;
 
   const unresolvedCount = lines.filter((l) => !l.resolved && !l.skipped).length;
   const activeTotal = lines
@@ -306,7 +515,7 @@ export default function UploadInvoicePage() {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,.pdf,image/*"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                 onChange={(e) => {
                   handleFilePick(e.target.files?.[0]);
                   e.target.value = '';
@@ -316,7 +525,7 @@ export default function UploadInvoicePage() {
               <input
                 ref={cameraRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 capture="environment"
                 onChange={(e) => {
                   handleFilePick(e.target.files?.[0]);
@@ -326,11 +535,19 @@ export default function UploadInvoicePage() {
               />
 
               <IconCircle icon={UploadCloud} size="lg" />
+<<<<<<< HEAD
               <h2 className="mt-4 text-xl font-black text-ink">
                 Drop your bill photo or PDF here
               </h2>
               <p className="mt-1 text-sm text-muted">
                 Supports JPG, PNG, WEBP, or PDF up to 10 MB
+=======
+              <h2 className="mt-4 text-xl font-black text-[#111111]">
+                Drop your bill photo here
+              </h2>
+              <p className="mt-1 text-sm text-[#666666]">
+                Supports JPG, JPEG, PNG, or WEBP up to 10 MB
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
               </p>
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -370,12 +587,13 @@ export default function UploadInvoicePage() {
       )}
 
       {step === 2 && isReading && (
-        <LoadingState label="Reading items from your invoice..." />
+        <LoadingState label="Running OCR and extracting invoice details with AI..." />
       )}
 
       {step === 3 && draft && (
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="p-5 lg:col-span-5">
+<<<<<<< HEAD
             <h2 className="text-lg font-black text-ink">Bill summary</h2>
             <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
               <div className="flex justify-between gap-2">
@@ -395,15 +613,223 @@ export default function UploadInvoicePage() {
                 <span className="text-lg font-black text-ink tabular-nums">
                   {formatINR(activeTotal)}
                 </span>
+=======
+            <h2 className="text-lg font-black text-[#111111]">Bill summary</h2>
+            {draft.source === 'ollama' ? (
+              <div className="mt-4 space-y-3 rounded-xl border border-[#E4E4DF] bg-white p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black uppercase tracking-wider text-[#666666]">
+                    Extracted Fields (Review & Edit)
+                  </span>
+                  {ocrResult?.modelMode && (
+                    <Pill variant="yellow" size="sm">
+                      OCR: {ocrResult.modelMode}
+                    </Pill>
+                  )}
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#111111]">Invoice Number *</label>
+                  <input
+                    type="text"
+                    value={extractedInvoiceNumber}
+                    onChange={(e) => setExtractedInvoiceNumber(e.target.value)}
+                    placeholder="e.g. INV-2026-001"
+                    className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                {extractedSupplierName && (
+                  <p className="rounded-lg bg-[#FFF4C2] px-3 py-2 text-[11px] font-bold text-[#111111]">
+                    Detected supplier: &ldquo;{extractedSupplierName}&rdquo;
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block font-bold text-[#111111]">Invoice Date *</label>
+                    <input
+                      type="date"
+                      value={invoiceDate}
+                      onChange={(e) => setInvoiceDate(e.target.value)}
+                      className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-between gap-2 border-t border-[#E4E4DF] pt-2 text-sm">
+                  <span className="font-bold text-[#111111]">Recomputed Total</span>
+                  <span className="text-lg font-black text-[#111111] tabular-nums">
+                    {formatINR(activeTotal)}
+                  </span>
+                </div>
+                {draft.totalMismatch && draft.llmReportedTotalPaise !== null && (
+                  <div className="flex items-start gap-2 rounded-xl border border-[#B91C1C] bg-[#FEE2E2] px-3 py-2 text-[11px] font-bold text-[#991B1B]">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                    <span>
+                      Printed/LLM total ({formatINR(draft.llmReportedTotalPaise / 100)}) does not
+                      match recomputed line items ({formatINR(draft.totalAmountPaise / 100)}).
+                      Please verify quantities and prices.
+                    </span>
+                  </div>
+                )}
               </div>
+            ) : (
+              <div className="mt-4 space-y-2 rounded-xl border border-[#E4E4DF] bg-white p-4 text-sm">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#666666]">Supplier</span>
+                  <span className="font-bold text-[#111111] text-right">{draft.supplierName}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#666666]">Invoice #</span>
+                  <span className="font-bold text-[#111111]">{draft.invoiceNumber}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#666666]">Date</span>
+                  <span className="font-bold text-[#111111]">{draft.invoiceDate}</span>
+                </div>
+                <div className="flex justify-between gap-2 border-t border-[#E4E4DF] pt-2">
+                  <span className="font-bold text-[#111111]">Total</span>
+                  <span className="text-lg font-black text-[#111111] tabular-nums">
+                    {formatINR(activeTotal)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {draft.bankDetails && (
+              <div className="mt-4 space-y-2 rounded-xl border border-[#111111] bg-[#FFF4C2] p-4 text-xs">
+                <p className="font-black uppercase tracking-wider text-[#111111]">
+                  Bank Details Found on Invoice (Untrusted)
+                </p>
+                <div className="space-y-1 text-[#111111]">
+                  {draft.bankDetails.accountHolderName && (
+                    <p>
+                      Holder: <span className="font-bold">{draft.bankDetails.accountHolderName}</span>
+                    </p>
+                  )}
+                  {draft.bankDetails.bankName && (
+                    <p>
+                      Bank: <span className="font-bold">{draft.bankDetails.bankName}</span>
+                    </p>
+                  )}
+                  {draft.bankDetails.accountNumber && (
+                    <p>
+                      Account: <span className="font-bold">{draft.bankDetails.accountNumber}</span>
+                    </p>
+                  )}
+                  {draft.bankDetails.ifscCode && (
+                    <p>
+                      IFSC: <span className="font-bold">{draft.bankDetails.ifscCode}</span>
+                    </p>
+                  )}
+                </div>
+                <label className="mt-2 flex cursor-pointer items-center gap-2 font-bold text-[#111111]">
+                  <input
+                    type="checkbox"
+                    checked={includeExtractedBankDetails}
+                    onChange={(e) => setIncludeExtractedBankDetails(e.target.checked)}
+                    className="h-4 w-4 accent-[#111111]"
+                  />
+                  <span>Check these against supplier&apos;s verified bank details</span>
+                </label>
+                <p className="text-[11px] text-[#666666]">
+                  Verified supplier bank details are never overwritten automatically.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 space-y-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-4 text-xs">
+              <p className="font-black uppercase tracking-wider text-[#666666]">
+                Payment Verification Details
+              </p>
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">Supplier *</label>
+                <select
+                  value={selectedSupplierId}
+                  onChange={(e) => {
+                    setSelectedSupplierId(e.target.value);
+                    setSelectedPoId('');
+                  }}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">Select verified supplier...</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.isVerified ? 'Verified' : 'Unverified'})
+                    </option>
+                  ))}
+                </select>
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+              </div>
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">
+                  Purchase Order (auto-matches if left blank)
+                </label>
+                <select
+                  value={selectedPoId}
+                  onChange={(e) => setSelectedPoId(e.target.value)}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                >
+                  <option value="">Auto-match open PO (or No PO)</option>
+                  {purchaseOrders
+                    .filter(
+                      (po) =>
+                        !['completed', 'cancelled'].includes(po.orderStatus) &&
+                        !invoices.some(
+                          (inv) =>
+                            String(inv.purchaseOrderId?._id || inv.purchaseOrderId) ===
+                              String(po.id) &&
+                            ['approved', 'processing', 'paid'].includes(inv.paymentStatus) &&
+                            inv.matchStatus !== 'partially_matched'
+                        ) &&
+                        (!selectedSupplierId ||
+                          String(po.supplierIdValue) === String(selectedSupplierId))
+                    )
+                    .map((po) => {
+                      const summary = (po.items || [])
+                        .slice(0, 2)
+                        .map((it) => `${it.name} x ${it.qty}`)
+                        .join(', ');
+                      return (
+                        <option key={po.id} value={po.id}>
+                          {po.poNumber} · {formatINR(po.totalAmount)}
+                          {summary ? ` · ${summary}` : ''}
+                          {po.date ? ` · ${formatShortDate(po.date)}` : ''}
+                        </option>
+                      );
+                    })}
+                </select>
+              </div>
+            {draft.source !== 'ollama' && (
+              <div>
+                <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+            )}
             </div>
 
+<<<<<<< HEAD
             {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
               <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface p-2">
+=======
+            {displayPreviewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
+              <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E4DF] bg-white p-2">
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                 <img
-                  src={previewUrl}
+                  src={displayPreviewUrl}
                   alt="Uploaded bill preview"
-                  className="max-h-64 w-full rounded-lg object-contain"
+                  className="max-h-72 w-full rounded-lg object-contain"
                 />
               </div>
             )}
@@ -421,20 +847,105 @@ export default function UploadInvoicePage() {
           <div className="space-y-4 lg:col-span-7">
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
+<<<<<<< HEAD
                 <h2 className="text-lg font-black text-ink">
                   Found {lines.length} items.{' '}
+=======
+                <h2 className="text-lg font-black text-[#111111]">
+                  Found {lines.length} {lines.length === 1 ? 'item' : 'items'}.{' '}
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                   {unresolvedCount > 0 ? (
                     <span className="rounded-md bg-brand-yellow text-brand-black px-2 py-0.5 text-base">
                       {unresolvedCount} {unresolvedCount === 1 ? 'needs' : 'need'} a quick check.
                     </span>
                   ) : (
+<<<<<<< HEAD
                     <span className="text-muted font-bold">Ready to save.</span>
+=======
+                    <span className="text-[#666666] font-bold">
+                      {draft.source === 'ollama' ? 'Review & edit before saving.' : 'Ready to save.'}
+                    </span>
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                   )}
                 </h2>
+                {draft.source === 'ollama' && (
+                  <Button variant="outline" size="sm" onClick={handleAddLineItem}>
+                    <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    Add item
+                  </Button>
+                )}
               </div>
 
               <div className="mt-4 space-y-3">
+                {draft.source === 'ollama' && lines.length === 0 && (
+                  <p className="rounded-xl border border-dashed border-[#C8C8C1] bg-[#F5F6F1] p-4 text-sm text-[#666666]">
+                    No line items were detected automatically. Click <strong>Add item</strong> to enter them manually.
+                  </p>
+                )}
                 {lines.map((line) => {
+                  if (draft.source === 'ollama') {
+                    return (
+                      <div
+                        key={line.id}
+                        className="rounded-2xl border border-[#E4E4DF] bg-white p-4"
+                      >
+                        <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+                          <div className="sm:col-span-5">
+                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
+                              Item Name
+                            </label>
+                            <input
+                              type="text"
+                              value={line.suggestedName}
+                              onChange={(e) => handleItemNameChange(line.id, e.target.value)}
+                              placeholder="Product name"
+                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
+                              Qty
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={line.qty}
+                              onChange={(e) => handleQtyChange(line.id, e.target.value)}
+                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-center text-xs font-black text-[#111111] tabular-nums focus:border-[#111111] focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
+                              Unit Price (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={line.unitPrice}
+                              onChange={(e) => handleUnitPriceChange(line.id, e.target.value)}
+                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-right text-xs font-black text-[#111111] tabular-nums focus:border-[#111111] focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
+                            <span className="text-sm font-black text-[#111111] tabular-nums">
+                              {formatINR((Number(line.qty) || 0) * (Number(line.unitPrice) || 0))}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLineItem(line.id)}
+                              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E4E4DF] text-[#666666] hover:border-[#B91C1C] hover:text-[#B91C1C]"
+                              aria-label="Remove item"
+                            >
+                              <Trash2 className="h-4 w-4" strokeWidth={2} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   const needsDecision = !line.resolved && !line.skipped;
                   return (
                     <div
@@ -454,9 +965,9 @@ export default function UploadInvoicePage() {
                               {line.skipped ? `${line.rawName} (Skipped)` : line.suggestedName}
                             </p>
                             {needsDecision ? (
-                              <Pill variant="dark" size="sm">Quick check</Pill>
+                              <Pill variant="yellow" size="sm">Quick check</Pill>
                             ) : !line.skipped ? (
-                              <Pill variant="yellow" size="sm">Matched</Pill>
+                              <Pill variant="green" size="sm">Matched</Pill>
                             ) : null}
                           </div>
                           <p className="mt-0.5 text-xs text-muted">
@@ -545,19 +1056,68 @@ export default function UploadInvoicePage() {
                 <p className="text-sm text-muted">
                   {unresolvedCount > 0
                     ? `Confirm ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'item' : 'items'} to continue.`
+                    : draft.source === 'ollama'
+                    ? 'Select a supplier and save to run verification checks.'
                     : 'Everything looks good. Ready to update stock.'}
                 </p>
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={unresolvedCount > 0 || isConfirming}
-                  onClick={handleFinalConfirm}
-                >
-                  {isConfirming ? 'Updating stock...' : 'Confirm & update stock'}
-                  <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={draft.source === 'ollama' ? 'primary' : 'secondary'}
+                    size="lg"
+                    disabled={unresolvedCount > 0 || isSubmittingPaymentCheck || !selectedSupplierId}
+                    onClick={handleSubmitForPaymentVerification}
+                  >
+                    {isSubmittingPaymentCheck ? 'Verifying...' : 'Save for Payment Verification'}
+                  </Button>
+                  {draft.source !== 'ollama' && (
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      disabled={unresolvedCount > 0 || isConfirming}
+                      onClick={handleFinalConfirm}
+                    >
+                      {isConfirming ? 'Updating stock...' : 'Confirm & update stock'}
+                      <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+                    </Button>
+                  )}
+                </div>
               </div>
             </Card>
+
+            {ocrResult?.ocrText && (
+              <Card className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawOcr((prev) => !prev)}
+                    className="cursor-pointer text-sm font-black text-[#111111] underline-offset-2 hover:underline"
+                  >
+                    {showRawOcr ? 'Hide raw OCR text' : 'Show raw OCR text'}
+                  </button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(ocrResult.ocrText);
+                        setCopiedTranscript(true);
+                        setTimeout(() => setCopiedTranscript(false), 2000);
+                      } catch {
+                        // ignore clipboard permission errors
+                      }
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+                    {copiedTranscript ? 'Copied' : 'Copy text'}
+                  </Button>
+                </div>
+                {showRawOcr && (
+                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F5F6F1] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+                    {ocrResult.ocrText}
+                  </pre>
+                )}
+              </Card>
+            )}
           </div>
         </div>
       )}
@@ -566,29 +1126,87 @@ export default function UploadInvoicePage() {
         <Card className="p-6 sm:p-8">
           <div className="mx-auto max-w-2xl text-center">
             <IconCircle icon={Check} size="lg" className="mx-auto" />
+<<<<<<< HEAD
             <div className="mx-auto mt-4 w-fit rounded-xl bg-brand-yellow-soft px-4 py-1.5 text-sm font-bold text-ink">
               {stockChanges.length > 0 ? 'Stock updated.' : 'Invoice uploaded.'}
+=======
+            <div className="mx-auto mt-4 w-fit rounded-xl bg-[#FFF4C2] px-4 py-1.5 text-sm font-bold text-[#111111]">
+              {stockChanges.length > 0
+                ? 'Stock updated.'
+                : ocrResult
+                ? 'OCR extraction complete.'
+                : 'Invoice uploaded.'}
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
             </div>
             <h2 className="mt-3 text-3xl font-black text-ink">
               {stockChanges.length > 0
                 ? 'All set! Your inventory is up to date.'
+                : ocrResult
+                ? 'Extracted text from your invoice'
                 : 'Your bill has been saved.'}
             </h2>
             <p className="mt-1.5 text-sm text-muted">
               {stockChanges.length > 0
                 ? `Invoice ${draft?.invoiceNumber || ''} was saved and your stock counts were updated safely.`
+                : ocrResult
+                ? `${ocrResult.filename} was processed using the ${ocrResult.modelMode} OCR engine.`
                 : uploadedFile?.originalName
                 ? `${uploadedFile.originalName} is saved safely. Extracted items will appear once processed.`
                 : 'Your invoice details were submitted.'}
             </p>
 
+<<<<<<< HEAD
             {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
               <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-border bg-surface p-2">
+=======
+            {displayPreviewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
+              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-[#E4E4DF] bg-white p-2">
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                 <img
-                  src={previewUrl}
+                  src={displayPreviewUrl}
                   alt="Uploaded bill"
                   className="max-h-56 w-full rounded-xl object-contain"
                 />
+              </div>
+            )}
+
+            {ocrResult && (
+              <div className="mt-6 rounded-2xl border border-[#E4E4DF] bg-white p-4 text-left">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4DF] pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black text-[#111111]">OCR Transcript</span>
+                    <Pill variant="yellow" size="sm">
+                      {ocrResult.modelMode}
+                    </Pill>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      if (!ocrResult.transcript) return;
+                      try {
+                        await navigator.clipboard.writeText(ocrResult.transcript);
+                        setCopiedTranscript(true);
+                        setTimeout(() => setCopiedTranscript(false), 2000);
+                      } catch {
+                        // ignore clipboard permission errors
+                      }
+                    }}
+                    disabled={!ocrResult.transcript}
+                  >
+                    <Copy className="h-3.5 w-3.5" strokeWidth={2} />
+                    {copiedTranscript ? 'Copied' : 'Copy text'}
+                  </Button>
+                </div>
+                {ocrResult.transcript ? (
+                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F5F6F1] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+                    {ocrResult.transcript}
+                  </pre>
+                ) : (
+                  <p className="rounded-xl bg-[#F5F6F1] p-4 text-sm text-[#666666]">
+                    No text was detected in this image. Try uploading a clearer photo.
+                  </p>
+                )}
               </div>
             )}
 
@@ -605,7 +1223,7 @@ export default function UploadInvoicePage() {
                         {change.before} → {change.after} {change.unit}
                       </p>
                     </div>
-                    <Pill variant="yellow" size="sm">+{change.added}</Pill>
+                    <Pill variant="green" size="sm">+{change.added}</Pill>
                   </div>
                 ))}
               </div>

@@ -64,6 +64,38 @@ const paymentSchema = new mongoose.Schema(
             }
         },
 
+        payerDetails: {
+            shopName: {
+                type: String,
+                default: null
+            },
+
+            accountHolderName: {
+                type: String,
+                default: null
+            },
+
+            accountNumber: {
+                type: String,
+                default: null
+            },
+
+            ifscCode: {
+                type: String,
+                default: null
+            },
+
+            bankName: {
+                type: String,
+                default: null
+            },
+
+            upiId: {
+                type: String,
+                default: null
+            }
+        },
+
         bankDetailsVersion: {
             type: mongoose.Schema.Types.ObjectId,
             default: null
@@ -107,6 +139,38 @@ const paymentSchema = new mongoose.Schema(
         paidAt: {
             type: Date,
             default: null
+        },
+
+        slipEmail: {
+            status: {
+                type: String,
+                enum: ["not_sent", "sent", "failed"],
+                default: "not_sent"
+            },
+            recipient: {
+                type: String,
+                default: null
+            },
+            sentAt: {
+                type: Date,
+                default: null
+            },
+            messageId: {
+                type: String,
+                default: null
+            },
+            previewUrl: {
+                type: String,
+                default: null
+            },
+            transportMode: {
+                type: String,
+                default: null
+            },
+            error: {
+                type: String,
+                default: null
+            }
         }
     },
     {

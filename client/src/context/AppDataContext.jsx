@@ -1,16 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addStockEntry,
+  approvePayment,
   askAssistant,
+  cancelPayment,
   confirmInvoiceAndUpdateStock,
+  createInvoice,
   createPurchaseOrder,
   createSupplier,
+  executePayment,
   fetchBootstrapState,
   getBudget,
   getInvoices,
+  getPayments,
   getPurchaseOrders,
   getStock,
   getSuppliers,
+  reconcilePaymentAttempt,
+  rejectPayment,
+  reviewSupplierBankChange,
+  sendPaymentSlipEmail,
   updateBudget,
   updateInvoiceDecision,
 } from '../services/api';
@@ -24,6 +33,7 @@ export function AppDataProvider({ children }) {
   const [invoices, setInvoices] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [budget, setBudget] = useState(null);
   const [stock, setStock] = useState([]);
   const [weeklySales, setWeeklySales] = useState([]);
@@ -49,6 +59,7 @@ export function AppDataProvider({ children }) {
       setInvoices(state.invoices);
       setSuppliers(state.suppliers);
       setPurchaseOrders(state.purchaseOrders);
+      setPayments(state.payments);
       setBudget(state.budget);
       setStock(state.stock);
       setWeeklySales(state.weeklySales);
@@ -70,6 +81,7 @@ export function AppDataProvider({ children }) {
         setInvoices(state.invoices);
         setSuppliers(state.suppliers);
         setPurchaseOrders(state.purchaseOrders);
+        setPayments(state.payments);
         setBudget(state.budget);
         setStock(state.stock);
         setWeeklySales(state.weeklySales);
@@ -110,6 +122,34 @@ export function AppDataProvider({ children }) {
     [showToast]
   );
 
+  const submitInvoice = useCallback(
+    async (payload) => {
+      try {
+        const res = await createInvoice(payload);
+        const [invRes, payRes, budRes, supRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+          getSuppliers(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        if (supRes.status === 'fulfilled') setSuppliers(supRes.value);
+        showToast(
+          res.verification?.requiresOwnerReview
+            ? 'Invoice saved and flagged for owner review.'
+            : 'Invoice verified and saved.'
+        );
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
   const saveStockEntry = useCallback(
     async (payload) => {
       try {
@@ -129,16 +169,160 @@ export function AppDataProvider({ children }) {
   );
 
   const decideInvoice = useCallback(
-    async (id, decision) => {
+    async (id, decision, options = {}) => {
       try {
-        const updated = await updateInvoiceDecision(id, decision);
-        const [invRes, budRes] = await Promise.allSettled([getInvoices(), getBudget()]);
+        const updated = await updateInvoiceDecision(id, decision, options);
+        const [invRes, payRes, budRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+        ]);
         if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
-        showToast(decision === 'PAID' ? 'Invoice approved.' : 'Invoice rejected.');
+        const isApprove = decision === 'PAID' || decision === 'approve';
+        showToast(
+          isApprove ? 'Invoice approved and budget reserved.' : 'Invoice rejected.'
+        );
         return updated;
       } catch (err) {
         showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const handlePaymentAction = useCallback(
+    async (action, id, reason = '') => {
+      try {
+        const fn =
+          action === 'approve'
+            ? approvePayment
+            : action === 'reject'
+            ? (pid) => rejectPayment(pid, reason)
+            : cancelPayment;
+        const updated = await fn(id);
+        const [invRes, payRes, budRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        showToast(`Payment ${action}d.`);
+        return updated;
+      } catch (err) {
+        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const executeMockPaymentAction = useCallback(
+    async (paymentId, options = {}) => {
+      try {
+        const res = await executePayment(paymentId, options);
+        const [invRes, payRes, budRes, poRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+          getPurchaseOrders(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
+
+        if (res.attempt?.status === 'success') {
+          if (res.emailResult?.sent) {
+            showToast(`Mock payment confirmed! Slip emailed to ${res.emailResult.recipient}.`);
+          } else {
+            showToast(
+              `Mock payment confirmed, but email was not sent: ${
+                res.emailResult?.error || 'check SMTP configuration'
+              }`,
+              'error'
+            );
+          }
+        } else if (res.attempt?.status === 'failed') {
+          showToast('Mock payment failed and budget reservation released.', 'error');
+        } else {
+          showToast('Payment outcome is unknown — reconcile before retrying.', 'error');
+        }
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Payment execution failed.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const approveAndPayInvoice = useCallback(
+    async (invoiceId, options = {}) => {
+      const updatedInv = await decideInvoice(invoiceId, 'approve', options);
+      const paymentId = updatedInv?.payment?.id;
+      if (!paymentId) {
+        throw new Error('Payment record was not created after approval.');
+      }
+      return executeMockPaymentAction(paymentId, options);
+    },
+    [decideInvoice, executeMockPaymentAction]
+  );
+
+  const reconcileAttemptAction = useCallback(
+    async (paymentId, attemptId, resolvedStatus, failureReason = '') => {
+      try {
+        const res = await reconcilePaymentAttempt(
+          paymentId,
+          attemptId,
+          resolvedStatus,
+          failureReason
+        );
+        const [invRes, payRes, budRes, poRes] = await Promise.allSettled([
+          getInvoices(),
+          getPayments(),
+          getBudget(),
+          getPurchaseOrders(),
+        ]);
+        if (invRes.status === 'fulfilled') setInvoices(invRes.value);
+        if (payRes.status === 'fulfilled') setPayments(payRes.value);
+        if (budRes.status === 'fulfilled') setBudget(budRes.value);
+        if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
+        showToast(
+          resolvedStatus === 'success'
+            ? 'Attempt reconciled as paid.'
+            : 'Attempt reconciled as failed and budget released.'
+        );
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Could not reconcile attempt.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const resendPaymentSlip = useCallback(
+    async (paymentId) => {
+      try {
+        const res = await sendPaymentSlipEmail(paymentId);
+        const list = await getPayments();
+        setPayments(list);
+        showToast(
+          res.emailResult?.sent
+            ? `Payment slip emailed to ${res.emailResult.recipient}.`
+            : res.emailResult?.error || 'Could not send payment slip email.',
+          res.emailResult?.sent ? 'success' : 'error'
+        );
+        return res;
+      } catch (err) {
+        const list = await getPayments().catch(() => null);
+        if (list) setPayments(list);
+        showToast(err?.message || 'Could not send payment slip email.', 'error');
         throw err;
       }
     },
@@ -153,6 +337,29 @@ export function AppDataProvider({ children }) {
         setSuppliers(list);
         showToast('Supplier saved.');
         return created;
+      } catch (err) {
+        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const reviewBankChange = useCallback(
+    async (supplierId, historyId, decision, reason = '') => {
+      try {
+        const updated = await reviewSupplierBankChange(supplierId, historyId, {
+          decision,
+          reason,
+        });
+        const list = await getSuppliers();
+        setSuppliers(list);
+        showToast(
+          decision === 'verified'
+            ? 'Supplier bank details verified.'
+            : 'Pending bank change rejected.'
+        );
+        return updated;
       } catch (err) {
         showToast(err?.message || 'Something went wrong. Please try again.', 'error');
         throw err;
@@ -209,6 +416,7 @@ export function AppDataProvider({ children }) {
       invoices,
       suppliers,
       purchaseOrders,
+      payments,
       budget,
       stock,
       weeklySales,
@@ -223,9 +431,16 @@ export function AppDataProvider({ children }) {
       showToast,
       refreshAll,
       confirmInvoice,
+      submitInvoice,
       saveStockEntry,
       decideInvoice,
+      handlePaymentAction,
+      executeMockPaymentAction,
+      approveAndPayInvoice,
+      reconcileAttemptAction,
+      resendPaymentSlip,
       saveSupplier,
+      reviewBankChange,
       savePo,
       saveBudgetLimit,
       ask,
@@ -234,6 +449,7 @@ export function AppDataProvider({ children }) {
       invoices,
       suppliers,
       purchaseOrders,
+      payments,
       budget,
       stock,
       weeklySales,
@@ -247,9 +463,16 @@ export function AppDataProvider({ children }) {
       showToast,
       refreshAll,
       confirmInvoice,
+      submitInvoice,
       saveStockEntry,
       decideInvoice,
+      handlePaymentAction,
+      executeMockPaymentAction,
+      approveAndPayInvoice,
+      reconcileAttemptAction,
+      resendPaymentSlip,
       saveSupplier,
+      reviewBankChange,
       savePo,
       saveBudgetLimit,
       ask,
@@ -263,7 +486,7 @@ export function AppDataProvider({ children }) {
 export function useAppData() {
   const ctx = useContext(AppDataContext);
   if (!ctx) {
-    throw new Error('useAppData must be used inside AppDataProvider');
+    throw new Error('useAppData must be used inside AuthProvider');
   }
   return ctx;
 }

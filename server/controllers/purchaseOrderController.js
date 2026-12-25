@@ -12,6 +12,36 @@ const ALLOWED_PO_TRANSITIONS = {
     cancelled: new Set([])
 };
 
+const generateNextOrderNumber = async (shopOwnerId) => {
+    const istYear = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric"
+    }).format(new Date());
+    const prefix = `PO-${istYear}-`;
+
+    const existingOrders = await PurchaseOrder.find({
+        shopOwnerId,
+        orderNumber: { $regex: `^${prefix}\\d+$` }
+    }).select("orderNumber");
+
+    let maxSeq = 0;
+    for (const po of existingOrders) {
+        const suffix = Number(po.orderNumber.slice(prefix.length));
+        if (Number.isSafeInteger(suffix) && suffix > maxSeq) {
+            maxSeq = suffix;
+        }
+    }
+
+    let nextSeq = maxSeq + 1;
+    let candidate = `${prefix}${String(nextSeq).padStart(3, "0")}`;
+    while (await PurchaseOrder.exists({ shopOwnerId, orderNumber: candidate })) {
+        nextSeq += 1;
+        candidate = `${prefix}${String(nextSeq).padStart(3, "0")}`;
+    }
+
+    return candidate;
+};
+
 export const createPurchaseOrder = asyncHandler(async (req, res) => {
     const shopOwnerId = req.user._id;
     const {
@@ -20,7 +50,7 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
         productList,
         orderDate,
         expectedDeliveryDate,
-        orderStatus = "pending"
+        orderStatus = "confirmed"
     } = req.body;
 
     const supplier = await Supplier.findOne({ _id: supplierId, userId: shopOwnerId });
@@ -37,10 +67,15 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
         throw new AppError(400, "Expected delivery date cannot be earlier than order date");
     }
 
+    const resolvedOrderNumber =
+        typeof orderNumber === "string" && orderNumber.trim()
+            ? orderNumber.trim().toUpperCase()
+            : await generateNextOrderNumber(shopOwnerId);
+
     const totalAmountPaise = computeLineItemsTotalPaise(productList);
 
     const purchaseOrder = await PurchaseOrder.create({
-        orderNumber,
+        orderNumber: resolvedOrderNumber,
         supplierId,
         productList,
         totalAmountPaise,
@@ -50,9 +85,11 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
         shopOwnerId
     });
 
+    const populated = await purchaseOrder.populate("supplierId", "name email isVerified isActive");
+
     res.status(201).json({
         success: true,
-        purchaseOrder
+        purchaseOrder: populated
     });
 });
 

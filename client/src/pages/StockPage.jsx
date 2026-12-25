@@ -269,7 +269,7 @@ export default function StockPage() {
                           {isLow ? (
                             <Pill variant="yellow" size="sm">Low stock</Pill>
                           ) : (
-                            <Pill variant="muted" size="sm">In stock</Pill>
+                            <Pill variant="green" size="sm">In stock</Pill>
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
@@ -303,7 +303,7 @@ export default function StockPage() {
                       {isLow ? (
                         <Pill variant="yellow" size="sm">Low</Pill>
                       ) : (
-                        <Pill variant="muted" size="sm">OK</Pill>
+                        <Pill variant="green" size="sm">OK</Pill>
                       )}
                     </div>
                     <div className="flex items-center justify-between">
