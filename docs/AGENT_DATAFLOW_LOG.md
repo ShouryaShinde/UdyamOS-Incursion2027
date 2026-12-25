@@ -47,7 +47,7 @@
   3. Fixed `server/models/Invoice.js`: renamed `matchSatus` to `matchStatus`, added `fileHash` + non-unique lookup index, added `"failed"` to `paymentStatus` enum, added `dueDate >= invoiceDate` validation, trimmed `invoiceNumber`, and added `{ shopOwnerId: 1, createdAt: -1 }` index.
   4. Added minor schema polish & query indexes to `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`.
 - **Remaining Open Integration Item:**
-  - Structured LLM extraction JSON -> `Invoice` creation remains to be wired by teammate. (`server/routes/ocrRoutes.js` uses `uploadMiddleware.js` + `requireAuth`; Razorpay replaced with full Mock Payment System + email slip dispatch.)
+  - AWS S3 upload is intentionally out of scope (invoices are currently stored locally in `server/uploads/` and served at `/uploads`). Structured Ollama LLM extraction is now wired into `POST /api/ocr/extract` and `UploadInvoicePage.jsx`.
 
 ---
 
@@ -59,7 +59,7 @@
 - [x] **Phase 4 — Invoice Verification Engine & Decision Flows:** Built `verificationEngine.js` (duplicate detection, server arithmetic recomputation, PO line-item matching, supplier/bank verification, extracted-bank-detail diffing, budget availability check) and `invoiceController`/`invoiceRoutes`.
 - [x] **Phase 5 — Weekly Budget & Mock Payment System:** Built `budgetService.js` (atomic conditional reservation/release/commit), `budgetController`/`budgetRoutes`, `mockPaymentService.js` (`PaymentAttempt` execution, idempotency, `unknown` reconciliation, retry), `paymentSlipService.js`, `emailService.js` (`nodemailer`), and updated `paymentController`/`paymentRoutes` (`/execute`, `/attempts/:attemptId/reconcile`, `/slip`, `/send-slip`).
 - [x] **Phase 6 — Audit & Activity Feed:** Built `auditController`/`auditRoutes` (`/api/audit-logs`).
-- [ ] **Phase 7 — Teammate LLM Integration:** Plug structured LLM extraction JSON into the invoice creation/verification workflow. (Mock payment E2E tests verified against MongoDB Atlas.)
+- [x] **Phase 7 — Teammate LLM Integration:** Wired local Ollama (`qwen2.5:7b-instruct`) structured extraction into `POST /api/ocr/extract` and pre-filled `UploadInvoicePage.jsx` with validated paise-normalized JSON. (Mock payment E2E tests verified against MongoDB Atlas.)
 
 ---
 
@@ -228,3 +228,14 @@
   - Updated `StatusBadge` and status pills in `DashboardPage.jsx`, `InvoicesPage.jsx`, `MasterDataDrawer.jsx`, `StockPage.jsx`, and `UploadInvoicePage.jsx`.
   - Verified `vite build` and `eslint` passed with exit code `0`.
 - **Next Suggested Action:** Review the color-coded status badges in the browser UI.
+
+### Entry #18 — 2026-12-25
+- **Prompt Summary:** Implement temporary local invoice image storage (`server/uploads/`, S3 out of scope) and structured LLM extraction using local Ollama (`qwen2.5:7b-instruct`), returning validated JSON to pre-fill `UploadInvoicePage.jsx`.
+- **Operations Performed:**
+  - Updated `server/middleware/uploadMiddleware.js` to store uploaded invoice images in `server/uploads/` with safe unique filenames (`Date.now()-random-sanitizedName.ext`), keeping strict MIME/extension validation (`jpg`/`jpeg`/`png`/`webp`, 10 MB limit).
+  - Added `uploads/` to `server/.gitignore` and documented `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in `server/.env-example`. (Confirmed `server/app.js` already exposes `/uploads` via `express.static(UPLOAD_DIR, ...)`.)
+  - Created `server/services/invoiceExtraction/llmExtractor.js` calling `${OLLAMA_BASE_URL}/api/chat` with `qwen2.5:7b-instruct`, `temperature: 0`, `stream: false`, and `format: z.toJSONSchema(extractedInvoiceSchema)`; validates output with Zod, converts rupees to integer paise (`rupeesToPaise`), recomputes `totalAmountPaise` (`computeLineItemsTotalPaise`), keeps `llmReportedTotalPaise` separately with `totalMismatch`, and throws clean `AppError`s on failures.
+  - Updated `server/controllers/ocrController.js` to retain uploaded images in `server/uploads/`, call `extractStructuredInvoice(ocrText)`, and return `{ success, filename, modelMode, transcript, ocrText, structuredData, invoiceImageUrl }`.
+  - Updated `client/src/services/api.js` (`resolveAssetUrl`, extended `extractInvoiceOCR`) and `client/src/pages/UploadInvoicePage.jsx` to preview uploaded images via `invoiceImageUrl`, pre-fill editable invoice/line-item fields in rupees, surface `totalMismatch` warnings, show extracted bank details as untrusted read-only info (optional diff check checkbox), and allow toggling raw OCR text.
+  - Verified live Ollama extraction against `qwen2.5:7b-instruct` (correctly flagged `totalMismatch: true` for `131100` vs `140000` paise) and passed `client/` `vite build` (`dist/assets/index-BOqa11kY.js`, 950 ms).
+- **Next Suggested Action:** Run `npm install` in `server/` to install `nodemailer` (if missing locally), start the FastAPI OCR service, backend, and frontend, and test uploading an invoice image end-to-end.

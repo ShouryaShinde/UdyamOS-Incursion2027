@@ -707,6 +707,15 @@ export async function getSalesSummary() {
   }
 }
 
+export function resolveAssetUrl(assetPath) {
+  if (!assetPath) return '';
+  if (/^https?:\/\//i.test(assetPath) || assetPath.startsWith('blob:') || assetPath.startsWith('data:')) {
+    return assetPath;
+  }
+  const origin = API_BASE.replace(/\/api\/?$/, '');
+  return `${origin}${assetPath.startsWith('/') ? '' : '/'}${assetPath}`;
+}
+
 export async function extractInvoiceOCR(file) {
   try {
     const formData = new FormData();
@@ -714,14 +723,24 @@ export async function extractInvoiceOCR(file) {
 
     // Do not set Content-Type manually so Axios/browser attaches the multipart boundary.
     const res = await apiClient.post('/ocr/extract', formData, {
-      timeout: 120000,
+      timeout: 180000,
     });
+
+    const ocrText =
+      typeof res.data?.ocrText === 'string'
+        ? res.data.ocrText
+        : typeof res.data?.transcript === 'string'
+        ? res.data.transcript
+        : '';
 
     return {
       success: Boolean(res.data?.success),
       filename: res.data?.filename || file?.name || '',
       modelMode: res.data?.modelMode || 'unknown',
-      transcript: typeof res.data?.transcript === 'string' ? res.data.transcript : '',
+      transcript: ocrText,
+      ocrText,
+      structuredData: res.data?.structuredData || null,
+      invoiceImageUrl: res.data?.invoiceImageUrl || null,
     };
   } catch (err) {
     logApiError('POST /ocr/extract', err);
