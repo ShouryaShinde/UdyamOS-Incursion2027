@@ -389,21 +389,12 @@ export default function InvoicesPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-<<<<<<< HEAD
-          <Pill>Invoices</Pill>
+          <Pill>Invoices &amp; Payments</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
             Invoices &amp; approvals
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Review flagged bills, manage your weekly budget, and export records.
-=======
-          <Pill>Invoices &amp; Payments</Pill>
-          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
-            Invoices &amp; approvals
-          </h1>
-          <p className="mt-1 text-sm text-[#666666] sm:text-base">
             Submit invoices with dummy payee details, verify against POs, confirm mock payments, and email slips.
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -903,18 +894,13 @@ export default function InvoicesPage() {
                     <div className="flex items-start gap-3">
                       <IconCircle icon={AlertTriangle} size="sm" />
                       <div>
-<<<<<<< HEAD
-                        <p className="text-base font-black text-ink">{inv.supplierName}</p>
-                        <p className="text-xs text-muted">
-=======
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
+                          <p className="text-base font-black text-ink">{inv.supplierName}</p>
                           <Pill variant={getMatchStatusVariant(inv.matchStatus)} size="sm">
                             {(inv.matchStatus || 'pending').replace(/_/g, ' ')}
                           </Pill>
                         </div>
-                        <p className="text-xs text-[#666666]">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+                        <p className="text-xs text-muted">
                           {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
                         </p>
                       </div>
@@ -1359,16 +1345,10 @@ export default function InvoicesPage() {
             <div>
               <h2 className="text-xl font-black text-ink">Weekly budget limit</h2>
               {budget ? (
-<<<<<<< HEAD
                 <p className="mt-0.5 text-sm text-muted tabular-nums">
-                  Spent {formatINR(budget.spent)} of {formatINR(budget.limit)} ·{' '}
-                  <span className="font-bold text-ink">
-=======
-                <p className="mt-0.5 text-sm text-[#666666] tabular-nums">
                   Spent {formatINR(budget.spent)} · Reserved {formatINR(budget.reserved || 0)} of{' '}
                   {formatINR(budget.limit)} ·{' '}
-                  <span className="font-bold text-[#111111]">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+                  <span className="font-bold text-ink">
                     {formatINR(remaining)} left
                   </span>
                 </p>
@@ -1399,13 +1379,8 @@ export default function InvoicesPage() {
         {budget && (
           <div className="mt-4 h-3 w-full overflow-hidden rounded-full border border-border bg-surface">
             <div
-<<<<<<< HEAD
               className="h-full rounded-full bg-brand-yellow transition-all duration-300"
-              style={{ width: `${spentPct}%` }}
-=======
-              className="h-full rounded-full bg-[#FFC914] transition-all duration-300"
               style={{ width: `${committedPct}%` }}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
             />
           </div>
         )}
