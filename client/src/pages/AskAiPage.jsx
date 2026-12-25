@@ -97,20 +97,20 @@ export default function AskAiPage() {
     <div className="space-y-6">
       <div>
         <Pill>Ask AI</Pill>
-        <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
+        <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
           Ask anything about your shop
         </h1>
-        <p className="mt-1 text-sm text-[#666666] sm:text-base">
+        <p className="mt-1 text-sm text-muted sm:text-base">
           Simple answers from your own sales, stock, and invoice records.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <div className="overflow-hidden rounded-[28px] border-[5px] border-[#111111] bg-white">
-            <div className="flex items-center justify-between bg-[#FFC914] px-5 py-3.5 text-[#111111]">
+          <div className="overflow-hidden rounded-[28px] border-[5px] border-ink bg-surface">
+            <div className="flex items-center justify-between bg-brand-yellow px-5 py-3.5 text-brand-black">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#111111] bg-[#FFC914]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-brand-black bg-brand-yellow">
                   <MessageCircle className="h-4 w-4" strokeWidth={2.3} />
                 </span>
                 <div>
@@ -128,7 +128,7 @@ export default function AskAiPage() {
               </Button>
             </div>
 
-            <div className="flex h-[430px] flex-col gap-3 overflow-y-auto bg-white p-4 sm:p-5">
+            <div className="flex h-[430px] flex-col gap-3 overflow-y-auto bg-surface p-4 sm:p-5">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -139,14 +139,14 @@ export default function AskAiPage() {
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       msg.role === 'user'
-                        ? 'rounded-tr-sm bg-[#FFC914] font-bold text-[#111111]'
-                        : 'rounded-tl-sm border border-[#E4E4DF] bg-[#F5F6F1] text-[#111111]'
+                        ? 'rounded-tr-sm bg-brand-yellow font-bold text-brand-black'
+                        : 'rounded-tl-sm border border-border bg-card text-ink'
                     }`}
                   >
                     {msg.text}
                   </div>
                   {msg.highlight && (
-                    <div className="max-w-[80%] rounded-xl bg-[#FFF4C2] px-3.5 py-2 text-xs font-bold text-[#111111]">
+                    <div className="max-w-[80%] rounded-xl bg-brand-yellow-soft px-3.5 py-2 text-xs font-bold text-ink">
                       {msg.highlight}
                     </div>
                   )}
@@ -154,8 +154,8 @@ export default function AskAiPage() {
               ))}
 
               {isSending && (
-                <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-[#E4E4DF] bg-[#F5F6F1] px-4 py-3 text-sm text-[#666666] w-fit">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#111111]" />
+                <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3 text-sm text-muted w-fit">
+                  <Loader2 className="h-4 w-4 animate-spin text-ink" />
                   Checking your records...
                 </div>
               )}
@@ -167,12 +167,12 @@ export default function AskAiPage() {
                 e.preventDefault();
                 sendQuestion(input);
               }}
-              className="flex items-center gap-2 border-t border-[#E4E4DF] bg-[#F5F6F1] p-3"
+              className="flex items-center gap-2 border-t border-border bg-card p-3"
             >
               <button
                 type="button"
                 onClick={handleVoice}
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white text-[#111111] hover:bg-[#FFC914]"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-brand-yellow hover:text-brand-black"
                 aria-label="Speak question"
                 title="Speak question"
               >
@@ -184,13 +184,13 @@ export default function AskAiPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask about sales, low stock, or bills..."
-                className="min-h-[44px] flex-1 rounded-xl border border-[#E4E4DF] bg-white px-4 text-sm text-[#111111] placeholder:text-[#8A8A85] focus:border-[#111111] focus:outline-none"
+                className="min-h-[44px] flex-1 rounded-xl border border-border bg-surface px-4 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
               />
 
               <button
                 type="submit"
                 disabled={!input.trim() || isSending}
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#FFC914] text-[#111111] transition-colors hover:bg-[#F2BC0A] disabled:cursor-not-allowed disabled:opacity-45"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-yellow text-brand-black transition-colors hover:bg-[#F2BC0A] disabled:cursor-not-allowed disabled:opacity-45"
                 aria-label="Send message"
               >
                 <Send className="h-4 w-4" strokeWidth={2.2} />
@@ -201,8 +201,8 @@ export default function AskAiPage() {
 
         <div className="space-y-4 lg:col-span-5">
           <Card className="p-5">
-            <h2 className="text-lg font-black text-[#111111]">Quick questions</h2>
-            <p className="mt-1 text-xs text-[#666666]">
+            <h2 className="text-lg font-black text-ink">Quick questions</h2>
+            <p className="mt-1 text-xs text-muted">
               Tap any question to get an instant answer from your live data.
             </p>
             <div className="mt-4 flex flex-col gap-2">
@@ -211,7 +211,7 @@ export default function AskAiPage() {
                   key={prompt}
                   type="button"
                   onClick={() => sendQuestion(prompt)}
-                  className="min-h-[46px] w-full cursor-pointer rounded-xl border border-[#E4E4DF] bg-white px-4 py-2.5 text-left text-sm font-bold text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#FFF4C2]"
+                  className="min-h-[46px] w-full cursor-pointer rounded-xl border border-border bg-surface px-4 py-2.5 text-left text-sm font-bold text-ink transition-colors hover:border-ink hover:bg-brand-yellow-soft"
                 >
                   {prompt}
                 </button>
@@ -220,7 +220,7 @@ export default function AskAiPage() {
           </Card>
 
           <Card variant="yellow" className="p-5">
-            <p className="text-xl font-black leading-snug text-[#111111]">
+            <p className="text-xl font-black leading-snug text-ink">
               &ldquo;Don&apos;t make business owners learn software. Make software understand business owners.&rdquo;
             </p>
           </Card>

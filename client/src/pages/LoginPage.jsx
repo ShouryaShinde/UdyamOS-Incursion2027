@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/Logo';
+import ThemeToggle from '../components/ThemeToggle';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -81,11 +82,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#111111]">
+    <div className="min-h-screen bg-surface text-ink">
       <div className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-5 py-10 lg:grid-cols-2 lg:gap-14 lg:px-8">
         <div className="flex flex-col items-start">
-          <Logo showTagline />
-          <p className="mt-4 text-base text-[#666666] sm:text-lg">
+          <div className="flex w-full items-start justify-between gap-3 lg:max-w-md">
+            <Logo showTagline />
+            <ThemeToggle />
+          </div>
+          <p className="mt-4 text-base text-muted sm:text-lg">
             AI that understands business owners.
           </p>
 
@@ -93,10 +97,10 @@ export default function LoginPage() {
             <ShopkeeperHeroSvg className="h-auto w-full" />
           </div>
 
-          <div className="mt-6 hidden max-w-md rounded-2xl bg-[#111111] px-5 py-4 text-white lg:block">
+          <div className="mt-6 hidden max-w-md rounded-2xl bg-emphasis px-5 py-4 text-white lg:block">
             <p className="text-sm font-bold leading-snug">
               AI reads.{' '}
-              <span className="text-[#FFC914]">The backend decides.</span>{' '}
+              <span className="text-brand-yellow">The backend decides.</span>{' '}
               You confirm.
             </p>
           </div>
@@ -105,16 +109,16 @@ export default function LoginPage() {
         <div className="mx-auto w-full max-w-md">
           <Card className="p-6 sm:p-8">
             <Pill>Shop Login</Pill>
-            <h1 className="mt-4 text-3xl font-black tracking-[-0.02em] text-[#111111]">
+            <h1 className="mt-4 text-3xl font-black tracking-[-0.02em] text-ink">
               Welcome back
             </h1>
-            <p className="mt-1.5 text-sm text-[#666666]">
+            <p className="mt-1.5 text-sm text-muted">
               Sign in to manage your invoices, stock, and sales.
             </p>
 
             {formError && (
               <div
-                className="mt-5 rounded-xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]"
+                className="mt-5 rounded-xl border border-ink bg-brand-yellow-soft px-4 py-3 text-sm font-bold text-ink"
                 role="alert"
               >
                 {formError}
@@ -158,7 +162,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#666666] hover:bg-[#F5F6F1] hover:text-[#111111]"
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-card hover:text-ink"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? (
@@ -184,18 +188,18 @@ export default function LoginPage() {
               </div>
             </form>
 
-            <p className="mt-6 text-center text-sm text-[#666666]">
+            <p className="mt-6 text-center text-sm text-muted">
               New here?{' '}
               <Link
                 to="/signup"
-                className="font-bold text-[#111111] underline decoration-[#FFC914] decoration-2 underline-offset-4 hover:opacity-80"
+                className="font-bold text-ink underline decoration-brand-yellow decoration-2 underline-offset-4 hover:opacity-80"
               >
                 Create an account
               </Link>
             </p>
           </Card>
 
-          <p className="mt-4 text-center text-xs text-[#666666]">
+          <p className="mt-4 text-center text-xs text-muted">
             Simple, safe invoicing and stock tracking for your shop.
           </p>
         </div>

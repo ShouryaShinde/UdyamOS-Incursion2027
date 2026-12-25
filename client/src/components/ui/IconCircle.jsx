@@ -11,9 +11,9 @@ export default function IconCircle({
   };
 
   const variants = {
-    yellow: 'bg-[#FFC914] text-[#111111]',
-    black: 'bg-[#111111] text-white',
-    white: 'bg-white border border-[#E4E4DF] text-[#111111]',
+    yellow: 'bg-brand-yellow text-brand-black',
+    black: 'bg-emphasis text-white',
+    white: 'bg-surface border border-border text-ink',
   };
 
   const s = sizes[size] || sizes.md;

@@ -8,7 +8,7 @@ export default function Logo({ compact = false, light = false, showTagline = fal
           viewBox="0 0 32 32"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="shrink-0"
+          className="shrink-0 rounded-[9px] outline-1 outline-border"
           aria-hidden="true"
         >
           <rect
@@ -33,7 +33,7 @@ export default function Logo({ compact = false, light = false, showTagline = fal
         {!compact && (
           <span
             className={`text-[20px] font-black tracking-[-0.03em] ${
-              light ? 'text-white' : 'text-[#111111]'
+              light ? 'text-white' : 'text-ink'
             }`}
           >
             UdyamOS
@@ -41,7 +41,7 @@ export default function Logo({ compact = false, light = false, showTagline = fal
         )}
       </div>
       {showTagline && !compact && (
-        <span className="mt-2 inline-block w-fit rounded-md bg-[#FFC914] px-3 py-1 text-sm font-bold text-[#111111]">
+        <span className="mt-2 inline-block w-fit rounded-md bg-brand-yellow px-3 py-1 text-sm font-bold text-brand-black">
           Your Business, Simplified.
         </span>
       )}

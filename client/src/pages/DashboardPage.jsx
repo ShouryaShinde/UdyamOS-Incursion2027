@@ -30,8 +30,8 @@ import { formatDateTime, formatINR } from '../utils/format';
 function SalesTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[#111111] bg-[#111111] px-3 py-2 text-xs text-white">
-      <p className="font-bold text-[#FFC914]">{label}</p>
+    <div className="rounded-xl border border-ink bg-emphasis px-3 py-2 text-xs text-white">
+      <p className="font-bold text-brand-yellow">{label}</p>
       <p className="mt-0.5 font-bold tabular-nums">{formatINR(payload[0].value)}</p>
     </div>
   );
@@ -93,10 +93,10 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Pill>Dashboard</Pill>
-          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
+          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
             Built around your day
           </h1>
-          <p className="mt-1 text-sm text-[#666666] sm:text-base">
+          <p className="mt-1 text-sm text-muted sm:text-base">
             Quick look at today&apos;s sales, low stock, and recent bills.
           </p>
         </div>
@@ -116,45 +116,45 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-[#666666]">Sales today</span>
+            <span className="text-sm font-bold text-muted">Sales today</span>
             <IconCircle icon={IndianRupee} size="sm" />
           </div>
-          <p className="mt-3 text-3xl font-black text-[#111111] tabular-nums">
+          <p className="mt-3 text-3xl font-black text-ink tabular-nums">
             {formatINR(salesToday)}
           </p>
         </Card>
 
         <Link to="/stock?filter=low" className="block">
-          <Card className="h-full p-5 transition-colors hover:border-[#111111]">
+          <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-[#666666]">Low stock</span>
+              <span className="text-sm font-bold text-muted">Low stock</span>
               <IconCircle icon={AlertTriangle} size="sm" />
             </div>
-            <p className="mt-3 text-3xl font-black text-[#111111] tabular-nums">
+            <p className="mt-3 text-3xl font-black text-ink tabular-nums">
               {lowStockItems.length} {lowStockItems.length === 1 ? 'item' : 'items'}
             </p>
           </Card>
         </Link>
 
         <Link to="/invoices" className="block">
-          <Card className="h-full p-5 transition-colors hover:border-[#111111]">
+          <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-[#666666]">Needs check</span>
+              <span className="text-sm font-bold text-muted">Needs check</span>
               <IconCircle icon={Clock} size="sm" />
             </div>
-            <p className="mt-3 text-3xl font-black text-[#111111] tabular-nums">
+            <p className="mt-3 text-3xl font-black text-ink tabular-nums">
               {pendingInvoices.length} {pendingInvoices.length === 1 ? 'bill' : 'bills'}
             </p>
           </Card>
         </Link>
 
         <Link to="/invoices" className="block">
-          <Card className="h-full p-5 transition-colors hover:border-[#111111]">
+          <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-[#666666]">Weekly budget left</span>
+              <span className="text-sm font-bold text-muted">Weekly budget left</span>
               <IconCircle icon={Wallet} size="sm" />
             </div>
-            <p className="mt-3 text-3xl font-black text-[#111111] tabular-nums">
+            <p className="mt-3 text-3xl font-black text-ink tabular-nums">
               {budget ? formatINR(budgetLeft) : 'Set cap'}
             </p>
           </Card>
@@ -165,34 +165,34 @@ export default function DashboardPage() {
         <Card className="p-5 sm:p-6 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-black text-[#111111]">Sales dashboard</h2>
-              <p className="text-xs text-[#666666]">Weekly sales (Mon – Sun)</p>
+              <h2 className="text-xl font-black text-ink">Sales dashboard</h2>
+              <p className="text-xs text-muted">Weekly sales (Mon – Sun)</p>
             </div>
             <Pill variant="white" size="sm">This week</Pill>
           </div>
 
           {weeklySales.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-[#E4E4DF] bg-white p-8 text-center text-sm text-[#666666]">
+            <div className="mt-6 rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
               No sales recorded yet this week.
             </div>
           ) : (
             <div className="mt-6 h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklySales} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                  <CartesianGrid stroke="#E4E4DF" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="day"
-                    axisLine={{ stroke: '#E4E4DF' }}
+                    axisLine={{ stroke: 'var(--color-border)' }}
                     tickLine={false}
-                    tick={{ fill: '#666666', fontSize: 12, fontWeight: 700 }}
+                    tick={{ fill: 'var(--color-muted)', fontSize: 12, fontWeight: 700 }}
                   />
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#666666', fontSize: 11 }}
+                    tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
                     tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
                   />
-                  <Tooltip content={<SalesTooltip />} cursor={{ fill: '#EAECE4' }} />
+                  <Tooltip content={<SalesTooltip />} cursor={{ fill: 'var(--color-subtle)' }} />
                   <Bar
                     dataKey="amount"
                     fill="#FFC914"
@@ -207,12 +207,12 @@ export default function DashboardPage() {
 
         <Card className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div>
-            <h2 className="text-xl font-black text-[#111111]">AI assistant</h2>
+            <h2 className="text-xl font-black text-ink">AI assistant</h2>
             <div className="mt-5 space-y-3">
-              <div className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-[#FFC914] px-4 py-2.5 text-sm font-bold text-[#111111]">
+              <div className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-brand-yellow px-4 py-2.5 text-sm font-bold text-brand-black">
                 Which products are low?
               </div>
-              <div className="w-fit max-w-[95%] rounded-2xl rounded-tl-sm border border-[#E4E4DF] bg-white px-4 py-3 text-sm text-[#111111]">
+              <div className="w-fit max-w-[95%] rounded-2xl rounded-tl-sm border border-border bg-surface px-4 py-3 text-sm text-ink">
                 {lowPreview}
               </div>
             </div>
@@ -236,7 +236,7 @@ export default function DashboardPage() {
             <div>
               <p className="text-xl font-black text-white sm:text-2xl">
                 AI reads.{' '}
-                <span className="text-[#FFC914]">The backend decides.</span>{' '}
+                <span className="text-brand-yellow">The backend decides.</span>{' '}
                 You confirm.
               </p>
               <p className="mt-1 text-sm text-[#CCCCCC]">
@@ -257,10 +257,10 @@ export default function DashboardPage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-black text-[#111111]">Recent invoices</h2>
+          <h2 className="text-xl font-black text-ink">Recent invoices</h2>
           <Link
             to="/invoices"
-            className="inline-flex items-center gap-1 text-sm font-bold text-[#111111] underline decoration-[#FFC914] decoration-2 underline-offset-4 hover:opacity-80"
+            className="inline-flex items-center gap-1 text-sm font-bold text-ink underline decoration-brand-yellow decoration-2 underline-offset-4 hover:opacity-80"
           >
             View all
             <ArrowRight className="h-4 w-4" strokeWidth={2} />
@@ -280,7 +280,7 @@ export default function DashboardPage() {
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#E4E4DF] bg-white text-xs font-bold uppercase tracking-wider text-[#666666]">
+                  <tr className="border-b border-border bg-surface text-xs font-bold uppercase tracking-wider text-muted">
                     <th className="px-5 py-3.5">Supplier</th>
                     <th className="px-4 py-3.5">Invoice #</th>
                     <th className="px-4 py-3.5">Date</th>
@@ -288,26 +288,26 @@ export default function DashboardPage() {
                     <th className="px-5 py-3.5 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E4DF]">
+                <tbody className="divide-y divide-border">
                   {recentInvoices.map((inv) => (
                     <tr
                       key={inv.id}
                       onClick={() => navigate('/invoices')}
-                      className="cursor-pointer bg-[#F5F6F1] transition-colors hover:bg-white"
+                      className="cursor-pointer bg-card transition-colors hover:bg-surface"
                     >
-                      <td className="px-5 py-3.5 font-bold text-[#111111]">
+                      <td className="px-5 py-3.5 font-bold text-ink">
                         <span className="inline-flex items-center gap-2.5">
                           <IconCircle icon={FileText} size="sm" />
                           {inv.supplierName}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-bold text-[#666666]">
+                      <td className="px-4 py-3.5 font-bold text-muted">
                         {inv.invoiceNumber}
                       </td>
-                      <td className="px-4 py-3.5 text-[#666666]">
+                      <td className="px-4 py-3.5 text-muted">
                         {formatDateTime(inv.timestamp || inv.createdAt)}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-black text-[#111111] tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-black text-ink tabular-nums">
                         {formatINR(inv.amount)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
@@ -319,24 +319,24 @@ export default function DashboardPage() {
               </table>
             </div>
 
-            <div className="divide-y divide-[#E4E4DF] sm:hidden">
+            <div className="divide-y divide-border sm:hidden">
               {recentInvoices.map((inv) => (
                 <button
                   key={inv.id}
                   type="button"
                   onClick={() => navigate('/invoices')}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left hover:bg-white"
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left hover:bg-surface"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#111111]">
+                    <p className="truncate text-sm font-bold text-ink">
                       {inv.supplierName}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#666666]">
+                    <p className="mt-0.5 text-xs text-muted">
                       {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-sm font-black text-[#111111] tabular-nums">
+                    <p className="text-sm font-black text-ink tabular-nums">
                       {formatINR(inv.amount)}
                     </p>
                     <div className="mt-1">

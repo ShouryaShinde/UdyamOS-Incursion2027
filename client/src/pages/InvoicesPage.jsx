@@ -389,12 +389,21 @@ export default function InvoicesPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
+<<<<<<< HEAD
+          <Pill>Invoices</Pill>
+          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
+            Invoices &amp; approvals
+          </h1>
+          <p className="mt-1 text-sm text-muted sm:text-base">
+            Review flagged bills, manage your weekly budget, and export records.
+=======
           <Pill>Invoices &amp; Payments</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
             Invoices &amp; approvals
           </h1>
           <p className="mt-1 text-sm text-[#666666] sm:text-base">
             Submit invoices with dummy payee details, verify against POs, confirm mock payments, and email slips.
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -880,7 +889,7 @@ export default function InvoicesPage() {
       {pendingInvoices.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black text-[#111111]">Needs your check</h2>
+            <h2 className="text-xl font-black text-ink">Needs your check</h2>
             <Pill variant="yellow" size="sm">{pendingInvoices.length}</Pill>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -894,6 +903,10 @@ export default function InvoicesPage() {
                     <div className="flex items-start gap-3">
                       <IconCircle icon={AlertTriangle} size="sm" />
                       <div>
+<<<<<<< HEAD
+                        <p className="text-base font-black text-ink">{inv.supplierName}</p>
+                        <p className="text-xs text-muted">
+=======
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
                           <Pill variant={getMatchStatusVariant(inv.matchStatus)} size="sm">
@@ -901,38 +914,39 @@ export default function InvoicesPage() {
                           </Pill>
                         </div>
                         <p className="text-xs text-[#666666]">
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                           {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
                         </p>
                       </div>
                     </div>
-                    <p className="text-xl font-black text-[#111111] tabular-nums">
+                    <p className="text-xl font-black text-ink tabular-nums">
                       {formatINR(inv.amount)}
                     </p>
                   </div>
 
-                  <p className="mt-3 text-sm text-[#111111]">
+                  <p className="mt-3 text-sm text-ink">
                     {getLocalizedReason(inv, lang)}
                   </p>
 
                   {isBank && (
                     <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                      <div className="rounded-xl border border-[#E4E4DF] bg-white p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#666666]">
+                      <div className="rounded-xl border border-border bg-surface p-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
                           On file
                         </p>
-                        <p className="mt-1 text-sm font-bold text-[#111111]">
+                        <p className="mt-1 text-sm font-bold text-ink">
                           {inv.registeredBankName} {maskAccount(inv.registeredAccount)}
                         </p>
-                        <p className="text-xs text-[#666666]">{inv.registeredIfsc}</p>
+                        <p className="text-xs text-muted">{inv.registeredIfsc}</p>
                       </div>
-                      <div className="rounded-xl border border-[#111111] bg-[#FFF4C2] p-3">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#111111]">
+                      <div className="rounded-xl border border-ink bg-brand-yellow-soft p-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
                           On bill
                         </p>
-                        <p className="mt-1 text-sm font-bold text-[#111111]">
+                        <p className="mt-1 text-sm font-bold text-ink">
                           {inv.bankName} {maskAccount(inv.bankAccount)}
                         </p>
-                        <p className="text-xs text-[#111111]">{inv.ifsc}</p>
+                        <p className="text-xs text-ink">{inv.ifsc}</p>
                       </div>
                     </div>
                   )}
@@ -1343,17 +1357,23 @@ export default function InvoicesPage() {
           <div className="flex items-start gap-3">
             <IconCircle icon={Wallet} size="md" />
             <div>
-              <h2 className="text-xl font-black text-[#111111]">Weekly budget limit</h2>
+              <h2 className="text-xl font-black text-ink">Weekly budget limit</h2>
               {budget ? (
+<<<<<<< HEAD
+                <p className="mt-0.5 text-sm text-muted tabular-nums">
+                  Spent {formatINR(budget.spent)} of {formatINR(budget.limit)} ·{' '}
+                  <span className="font-bold text-ink">
+=======
                 <p className="mt-0.5 text-sm text-[#666666] tabular-nums">
                   Spent {formatINR(budget.spent)} · Reserved {formatINR(budget.reserved || 0)} of{' '}
                   {formatINR(budget.limit)} ·{' '}
                   <span className="font-bold text-[#111111]">
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                     {formatINR(remaining)} left
                   </span>
                 </p>
               ) : (
-                <p className="mt-0.5 text-sm text-[#666666]">
+                <p className="mt-0.5 text-sm text-muted">
                   Set a weekly spend limit to protect your cash flow.
                 </p>
               )}
@@ -1368,7 +1388,7 @@ export default function InvoicesPage() {
               value={inputLimit}
               onChange={(e) => setBudgetDraft(e.target.value)}
               placeholder="Weekly limit (₹)"
-              className="min-h-[44px] w-full rounded-xl border border-[#E4E4DF] bg-white px-4 text-sm font-bold text-[#111111] tabular-nums focus:border-[#111111] focus:outline-none sm:w-48"
+              className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-4 text-sm font-bold text-ink tabular-nums focus:border-ink focus:outline-none sm:w-48"
             />
             <Button type="submit" variant="secondary" disabled={isSavingBudget || !inputLimit}>
               {isSavingBudget ? 'Saving...' : 'Save limit'}
@@ -1377,10 +1397,15 @@ export default function InvoicesPage() {
         </div>
 
         {budget && (
-          <div className="mt-4 h-3 w-full overflow-hidden rounded-full border border-[#E4E4DF] bg-white">
+          <div className="mt-4 h-3 w-full overflow-hidden rounded-full border border-border bg-surface">
             <div
+<<<<<<< HEAD
+              className="h-full rounded-full bg-brand-yellow transition-all duration-300"
+              style={{ width: `${spentPct}%` }}
+=======
               className="h-full rounded-full bg-[#FFC914] transition-all duration-300"
               style={{ width: `${committedPct}%` }}
+>>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
             />
           </div>
         )}
@@ -1388,7 +1413,7 @@ export default function InvoicesPage() {
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-black text-[#111111]">All invoices</h2>
+          <h2 className="text-xl font-black text-ink">All invoices</h2>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -1412,7 +1437,7 @@ export default function InvoicesPage() {
         </div>
 
         <Card className="overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-[#E4E4DF] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
               {['ALL', 'APPROVED', 'PAID', 'HELD', 'BLOCKED'].map((key) => {
                 const label =
@@ -1432,8 +1457,8 @@ export default function InvoicesPage() {
                     onClick={() => setFilter(key)}
                     className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-bold transition-colors ${
                       filter === key
-                        ? 'bg-[#111111] text-white'
-                        : 'border border-[#E4E4DF] bg-[#F5F6F1] text-[#111111] hover:bg-[#EAECE4]'
+                        ? 'bg-emphasis text-white'
+                        : 'border border-border bg-card text-ink hover:bg-subtle'
                     }`}
                   >
                     {label}
@@ -1444,7 +1469,7 @@ export default function InvoicesPage() {
 
             <div className="relative w-full sm:w-72">
               <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#666666]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
                 strokeWidth={2}
               />
               <input
@@ -1452,7 +1477,7 @@ export default function InvoicesPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search supplier or bill #..."
-                className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] pl-10 pr-3 text-sm text-[#111111] placeholder:text-[#666666] focus:border-[#111111] focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm text-ink placeholder:text-muted focus:border-ink focus:bg-surface focus:outline-none"
               />
             </div>
           </div>
@@ -1476,7 +1501,7 @@ export default function InvoicesPage() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[#E4E4DF] bg-[#F5F6F1] text-xs font-bold uppercase tracking-wider text-[#666666]">
+                    <tr className="border-b border-border bg-card text-xs font-bold uppercase tracking-wider text-muted">
                       <th className="px-5 py-3.5">Date</th>
                       <th className="px-4 py-3.5">Supplier</th>
                       <th className="px-4 py-3.5">Bill #</th>
@@ -1486,25 +1511,25 @@ export default function InvoicesPage() {
                       <th className="px-5 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E4E4DF] bg-white">
+                  <tbody className="divide-y divide-border bg-surface">
                     {filtered.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-[#F5F6F1]">
-                        <td className="whitespace-nowrap px-5 py-3.5 text-xs text-[#666666]">
+                      <tr key={inv.id} className="hover:bg-card">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-xs text-muted">
                           {formatDateTime(inv.timestamp || inv.createdAt)}
                         </td>
-                        <td className="px-4 py-3.5 font-bold text-[#111111]">
+                        <td className="px-4 py-3.5 font-bold text-ink">
                           {inv.supplierName}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-xs font-bold text-[#666666]">
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs font-bold text-muted">
                           {inv.invoiceNumber}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-black text-[#111111] tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-black text-ink tabular-nums">
                           {formatINR(inv.amount)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
                         </td>
-                        <td className="max-w-xs px-4 py-3.5 text-xs text-[#666666]">
+                        <td className="max-w-xs px-4 py-3.5 text-xs text-muted">
                           {getLocalizedReason(inv, lang) || '—'}
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-right">
@@ -1548,17 +1573,17 @@ export default function InvoicesPage() {
                 </table>
               </div>
 
-              <div className="divide-y divide-[#E4E4DF] bg-white md:hidden">
+              <div className="divide-y divide-border bg-surface md:hidden">
                 {filtered.map((inv) => (
                   <div key={inv.id} className="space-y-2.5 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-bold text-[#111111]">{inv.supplierName}</p>
-                        <p className="text-xs text-[#666666]">
+                        <p className="font-bold text-ink">{inv.supplierName}</p>
+                        <p className="text-xs text-muted">
                           {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt)}
                         </p>
                       </div>
-                      <p className="font-black text-[#111111] tabular-nums">
+                      <p className="font-black text-ink tabular-nums">
                         {formatINR(inv.amount)}
                       </p>
                     </div>
@@ -1586,7 +1611,7 @@ export default function InvoicesPage() {
                         )}
                       </div>
                     </div>
-                    <p className="text-xs text-[#666666]">{getLocalizedReason(inv, lang)}</p>
+                    <p className="text-xs text-muted">{getLocalizedReason(inv, lang)}</p>
                   </div>
                 ))}
               </div>

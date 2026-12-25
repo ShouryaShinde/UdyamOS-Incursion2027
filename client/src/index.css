@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+@theme static {
   --color-brand-yellow: #ffc914;
   --color-brand-yellow-soft: #fff4c2;
   --color-brand-black: #111111;
@@ -8,15 +8,40 @@
   --color-card: #f5f6f1;
   --color-border: #e4e4df;
   --color-muted: #666666;
+  --color-ink: #111111;
+  --color-emphasis: #111111;
+  --color-emphasis-hover: #2a2a2a;
+  --color-subtle: #eaece4;
+  --color-control: #c8c8c1;
+  --color-gold-border: #f0d975;
+  --color-scroll: #d4d4cf;
+  --color-scroll-hover: #a8a8a2;
 
   --font-sans: "Lato", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   --font-display: "Lato", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-surface: #141516;
+  --color-card: #202224;
+  --color-border: #3c3f42;
+  --color-muted: #b6b9bb;
+  --color-ink: #f5f5ef;
+  --color-emphasis: #41454a;
+  --color-emphasis-hover: #52575d;
+  --color-subtle: #303336;
+  --color-control: #686c70;
+  --color-brand-yellow-soft: #40351b;
+  --color-gold-border: #806923;
+  --color-scroll: #505459;
+  --color-scroll-hover: #74797e;
+}
+
 @layer base {
   html {
-    background-color: #ffffff;
-    color: #111111;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -24,14 +49,11 @@
 
   body {
     margin: 0;
-    background-color: #ffffff;
-    color: #111111;
     overflow-x: hidden;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    color: #111111;
   }
 }
 
@@ -62,10 +84,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d4cf;
+  background: var(--color-scroll);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a2;
+  background: var(--color-scroll-hover);
 }
