@@ -43,7 +43,11 @@ function extractApiError(err, fallback = 'Something went wrong. Please try again
   const serverMsg = err?.response?.data?.message;
   const details = err?.response?.data?.details;
   let message = typeof serverMsg === 'string' && serverMsg.trim() ? serverMsg.trim() : fallback;
-  if (message === 'Validation failed' && Array.isArray(details) && details.length > 0) {
+  if (
+    (message === 'Validation failed' || message === 'Database validation failed') &&
+    Array.isArray(details) &&
+    details.length > 0
+  ) {
     message = details.map((d) => `${d.path ? `${d.path}: ` : ''}${d.message}`).join(' · ');
   }
   const error = new Error(message, { cause: err });
@@ -79,6 +83,17 @@ function normalizeInvoice(inv) {
       ? fromPaise(inv.totalAmountPaise)
       : Number(inv.amount) || 0;
 
+  const subtotal =
+    inv.subtotalPaise !== undefined && inv.subtotalPaise !== null
+      ? fromPaise(inv.subtotalPaise)
+      : amount;
+
+  const taxRatePercent = Number(inv.taxRatePercent) || 0;
+  const taxAmount =
+    inv.taxAmountPaise !== undefined && inv.taxAmountPaise !== null
+      ? fromPaise(inv.taxAmountPaise)
+      : 0;
+
   const expectedAmount =
     poObj?.totalAmountPaise !== undefined
       ? fromPaise(poObj.totalAmountPaise)
@@ -93,6 +108,9 @@ function normalizeInvoice(inv) {
     supplierName: supplierObj?.name || inv.supplierName || 'Unknown supplier',
     supplierVerified: supplierObj?.isVerified ?? inv.supplierVerified ?? false,
     poNumber: poObj?.orderNumber || inv.poNumber || null,
+    subtotal,
+    taxRatePercent,
+    taxAmount,
     amount,
     expectedAmount,
     decision: mapPaymentStatusToDecision(inv),
@@ -149,6 +167,11 @@ function normalizePurchaseOrder(po) {
     poNumber: po.orderNumber || po.poNumber,
     supplierIdValue: supplierObj?._id || po.supplierId || null,
     supplierName: supplierObj?.name || po.supplierName || '',
+    subtotal:
+      po.subtotalPaise !== undefined ? fromPaise(po.subtotalPaise) : undefined,
+    taxRatePercent: Number(po.taxRatePercent) || 0,
+    taxAmount:
+      po.taxAmountPaise !== undefined ? fromPaise(po.taxAmountPaise) : 0,
     totalAmount:
       po.totalAmountPaise !== undefined ? fromPaise(po.totalAmountPaise) : Number(po.totalAmount) || 0,
     orderStatus: po.orderStatus || 'pending',
@@ -349,18 +372,29 @@ export async function createInvoice(payload) {
         unitPricePaise:
           it.unitPricePaise !== undefined ? it.unitPricePaise : toPaise(it.unitPrice),
       })),
+      ...(payload.taxRatePercent !== undefined && payload.taxRatePercent !== null
+        ? { taxRatePercent: Number(payload.taxRatePercent) || 0 }
+        : {}),
+      ...(payload.taxAmountPaise !== undefined && payload.taxAmountPaise !== null
+        ? { taxAmountPaise: payload.taxAmountPaise }
+        : {}),
       ...(payload.claimedTotalPaise !== undefined && payload.claimedTotalPaise !== null
         ? { claimedTotalPaise: payload.claimedTotalPaise }
         : {}),
       ...(payload.extractedBankDetails ? { extractedBankDetails: payload.extractedBankDetails } : {}),
+      ...(payload.extractedData ? { extractedData: payload.extractedData } : {}),
       ...(payload.fileHash ? { fileHash: payload.fileHash } : {}),
       ...(payload.invoiceImageUrl ? { invoiceImageUrl: payload.invoiceImageUrl } : {}),
       autoApproveIfValid: Boolean(payload.autoApproveIfValid),
+      acceptPurchaseOnTheGo: Boolean(payload.acceptPurchaseOnTheGo),
     };
     const res = await apiClient.post('/invoices', body);
     return {
       invoice: normalizeInvoice(res.data?.invoice),
       payment: res.data?.payment ? normalizePayment(res.data.payment) : null,
+      autoCreatedPo: res.data?.autoCreatedPo
+        ? normalizePurchaseOrder(res.data.autoCreatedPo)
+        : null,
       verification: res.data?.verification || null,
     };
   } catch (err) {
@@ -436,7 +470,10 @@ export async function createSupplier(supplier) {
 export async function proposeSupplierBankChange(supplierId, bankDetails) {
   try {
     const res = await apiClient.post(`/suppliers/${supplierId}/bank-details`, bankDetails);
-    return normalizeSupplier(res.data?.supplier);
+    return {
+      ...normalizeSupplier(res.data?.supplier),
+      historyEntryId: res.data?.historyEntryId || null,
+    };
   } catch (err) {
     logApiError(`POST /suppliers/${supplierId}/bank-details`, err);
     throw extractApiError(err);
@@ -452,6 +489,68 @@ export async function reviewSupplierBankChange(supplierId, historyId, { decision
     return normalizeSupplier(res.data?.supplier);
   } catch (err) {
     logApiError(`PATCH /suppliers/${supplierId}/bank-details/${historyId}/review`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function updateSupplier(supplierId, data) {
+  try {
+    const profilePayload = {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.email !== undefined ? { email: data.email } : {}),
+      ...(data.phone !== undefined ? { phone: data.phone || '' } : {}),
+      ...(data.gstin !== undefined ? { gstin: data.gstin || '' } : {}),
+      ...(data.isActive !== undefined ? { isActive: Boolean(data.isActive) } : {}),
+      ...(data.city !== undefined ||
+      data.street !== undefined ||
+      data.state !== undefined ||
+      data.pincode !== undefined
+        ? {
+            address: {
+              ...(data.street !== undefined ? { street: data.street } : {}),
+              ...(data.city !== undefined ? { city: data.city } : {}),
+              ...(data.state !== undefined ? { state: data.state } : {}),
+              ...(data.pincode !== undefined ? { pincode: data.pincode } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const res = await apiClient.patch(`/suppliers/${supplierId}`, profilePayload);
+    let updated = normalizeSupplier(res.data?.supplier ?? res.data);
+
+    if (data.updateBankDetails && data.bankDetails) {
+      const proposeRes = await apiClient.post(`/suppliers/${supplierId}/bank-details`, {
+        accountHolderName: data.bankDetails.accountHolderName,
+        accountNumber: data.bankDetails.accountNumber,
+        ifscCode: data.bankDetails.ifscCode,
+        bankName: data.bankDetails.bankName,
+        upiId: data.bankDetails.upiId || null,
+        reason: data.bankDetails.reason || 'Updated by owner',
+      });
+      updated = normalizeSupplier(proposeRes.data?.supplier);
+      const historyEntryId = proposeRes.data?.historyEntryId;
+      if (data.markBankVerified && historyEntryId) {
+        updated = await reviewSupplierBankChange(supplierId, historyEntryId, {
+          decision: 'verified',
+          reason: 'Verified during owner supplier edit',
+        });
+      }
+    }
+
+    return updated;
+  } catch (err) {
+    logApiError(`PATCH /suppliers/${supplierId}`, err);
+    throw extractApiError(err);
+  }
+}
+
+export async function deleteSupplier(supplierId) {
+  try {
+    const res = await apiClient.delete(`/suppliers/${supplierId}`);
+    return res.data;
+  } catch (err) {
+    logApiError(`DELETE /suppliers/${supplierId}`, err);
     throw extractApiError(err);
   }
 }
@@ -475,6 +574,9 @@ export async function createPurchaseOrder(po) {
       ...(rawOrderNumber ? { orderNumber: rawOrderNumber } : {}),
       supplierId: po.supplierId,
       ...(po.expectedDeliveryDate ? { expectedDeliveryDate: po.expectedDeliveryDate } : {}),
+      ...(po.taxRatePercent !== undefined && po.taxRatePercent !== null
+        ? { taxRatePercent: Number(po.taxRatePercent) || 0 }
+        : {}),
       productList: (po.productList || po.items || []).map((it) => ({
         productName: it.productName || it.name,
         quantity: Number(it.quantity ?? it.qty),

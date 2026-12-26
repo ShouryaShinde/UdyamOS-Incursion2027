@@ -9,6 +9,7 @@ import Supplier from "../models/Supplier.js";
 import { recordAuditLog } from "../services/auditService.js";
 import { releaseBudgetAtomic, reserveBudgetAtomic } from "../services/budgetService.js";
 import { extractInvoiceText } from "../services/ocrService.js";
+import { generateNextOrderNumber } from "./purchaseOrderController.js";
 import {
     runVerificationEngine,
     verifySupplierAndBankDetails
@@ -87,10 +88,13 @@ export const createInvoice = asyncHandler(async (req, res) => {
         invoiceDate,
         dueDate,
         items,
+        taxRatePercent = 0,
+        taxAmountPaise = null,
         claimedTotalPaise = null,
         extractedData = null,
         extractedBankDetails = null,
-        autoApproveIfValid = false
+        autoApproveIfValid = false,
+        acceptPurchaseOnTheGo = false
     } = req.body;
 
     const parsedInvoiceDate = new Date(invoiceDate);
@@ -134,6 +138,8 @@ export const createInvoice = asyncHandler(async (req, res) => {
         supplier,
         purchaseOrder,
         items,
+        taxRatePercent,
+        taxAmountPaise,
         claimedTotalPaise,
         invoiceNumber: resolvedInvoiceNumber,
         fileHash,
@@ -165,6 +171,39 @@ export const createInvoice = asyncHandler(async (req, res) => {
             code: verification.duplicateCheck.reason,
             existingInvoiceId: verification.duplicateCheck.existingInvoiceId
         });
+    }
+
+    const willCreatePoOnTheGo = Boolean(
+        !purchaseOrder && acceptPurchaseOnTheGo && !verification.matchedPurchaseOrder
+    );
+
+    let pendingPoOrderNumber = null;
+    if (willCreatePoOnTheGo) {
+        if (!supplier.isActive) {
+            throw new AppError(
+                400,
+                "Cannot accept purchase on the go for an inactive supplier"
+            );
+        }
+
+        pendingPoOrderNumber = await generateNextOrderNumber(shopOwnerId);
+        verification.matchStatus = "matched";
+        verification.flags = verification.flags
+            .filter((flag) => flag.code !== "NO_PURCHASE_ORDER")
+            .concat({
+                code: "PO_ACCEPTED_ON_THE_GO",
+                severity: "info",
+                message: `Owner accepted purchase on the go; confirmed Purchase Order ${pendingPoOrderNumber} auto-created and matched.`
+            });
+        verification.requiresOwnerReview =
+            verification.duplicateCheck.isDuplicate ||
+            verification.totalMismatch ||
+            verification.matchStatus !== "matched" ||
+            !verification.bankCheck.supplierVerified ||
+            !verification.bankCheck.bankDetailsVerified ||
+            verification.bankCheck.bankDetailsChanged ||
+            !verification.budgetCheck.withinBudget;
+        verification.isRoutineAndValid = !verification.requiresOwnerReview;
     }
 
     // If extracted bank details differ from verified supplier bank details,
@@ -199,6 +238,47 @@ export const createInvoice = asyncHandler(async (req, res) => {
             : "unpaid";
 
     const result = await runWithOptionalTransaction(async (session) => {
+        let autoCreatedPo = null;
+        if (willCreatePoOnTheGo && pendingPoOrderNumber) {
+            const [createdPo] = await PurchaseOrder.create(
+                [
+                    {
+                        orderNumber: pendingPoOrderNumber,
+                        supplierId: supplier._id,
+                        productList: items,
+                        subtotalPaise: verification.subtotalPaise,
+                        taxRatePercent: verification.taxRatePercent,
+                        taxAmountPaise: verification.taxAmountPaise,
+                        totalAmountPaise: verification.computedTotalPaise,
+                        orderDate: parsedInvoiceDate,
+                        orderStatus: "confirmed",
+                        shopOwnerId
+                    }
+                ],
+                { session }
+            );
+            autoCreatedPo = createdPo;
+            purchaseOrder = createdPo;
+            verification.matchedPurchaseOrder = createdPo;
+
+            await recordAuditLog({
+                shopOwnerId,
+                actorType: "user",
+                actorId: shopOwnerId,
+                action: "PURCHASE_ORDER_ACCEPTED_ON_THE_GO",
+                entityType: "PurchaseOrder",
+                entityId: createdPo._id,
+                description: `Shop owner accepted purchase on the go; auto-created confirmed Purchase Order ${createdPo.orderNumber} for supplier '${supplier.name}'.`,
+                metadata: {
+                    orderNumber: createdPo.orderNumber,
+                    supplierId: supplier._id,
+                    totalAmountPaise: verification.computedTotalPaise
+                },
+                severity: "info",
+                session
+            });
+        }
+
         const invoicePayload = {
             invoiceNumber: resolvedInvoiceNumber,
             supplierId,
@@ -208,6 +288,9 @@ export const createInvoice = asyncHandler(async (req, res) => {
             invoiceDate: parsedInvoiceDate,
             dueDate: parsedDueDate,
             items,
+            subtotalPaise: verification.subtotalPaise,
+            taxRatePercent: verification.taxRatePercent,
+            taxAmountPaise: verification.taxAmountPaise,
             totalAmountPaise: verification.computedTotalPaise,
             extractedData,
             matchStatus: verification.matchStatus,
@@ -335,18 +418,19 @@ export const createInvoice = asyncHandler(async (req, res) => {
             });
         }
 
-        return { invoice, payment };
+        return { invoice, payment, autoCreatedPo };
     });
 
     await result.invoice.populate([
         { path: "supplierId", select: "name email isVerified isActive" },
-        { path: "purchaseOrderId", select: "orderNumber totalAmountPaise orderStatus" }
+        { path: "purchaseOrderId", select: "orderNumber subtotalPaise taxRatePercent taxAmountPaise totalAmountPaise orderStatus" }
     ]);
 
     res.status(201).json({
         success: true,
         invoice: result.invoice,
         payment: result.payment ? sanitizePayment(result.payment) : null,
+        autoCreatedPo: result.autoCreatedPo || null,
         verification
     });
 });
@@ -362,7 +446,7 @@ export const listInvoices = asyncHandler(async (req, res) => {
 
     const invoices = await Invoice.find(filter)
         .populate("supplierId", "name email isVerified isActive")
-        .populate("purchaseOrderId", "orderNumber totalAmountPaise orderStatus")
+        .populate("purchaseOrderId", "orderNumber subtotalPaise taxRatePercent taxAmountPaise totalAmountPaise orderStatus")
         .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -376,7 +460,7 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
     const shopOwnerId = req.user._id;
     const invoice = await Invoice.findOne({ _id: req.params.id, shopOwnerId })
         .populate("supplierId", "name email isVerified isActive bankDetailsVerifiedAt")
-        .populate("purchaseOrderId", "orderNumber totalAmountPaise orderStatus productList");
+        .populate("purchaseOrderId", "orderNumber subtotalPaise taxRatePercent taxAmountPaise totalAmountPaise orderStatus productList");
 
     if (!invoice) {
         throw new AppError(404, "Invoice not found");
@@ -416,6 +500,8 @@ export const verifyInvoice = asyncHandler(async (req, res) => {
         supplier,
         purchaseOrder,
         items: invoice.items,
+        taxRatePercent: invoice.taxRatePercent || 0,
+        taxAmountPaise: invoice.taxAmountPaise ?? null,
         claimedTotalPaise: invoice.totalAmountPaise,
         invoiceNumber: invoice.invoiceNumber,
         fileHash: invoice.fileHash,

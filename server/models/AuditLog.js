@@ -28,6 +28,7 @@ const auditLogSchema = new mongoose.Schema(
                 "INVOICE_PROCESSED",
                 "INVOICE_MATCHED",
                 "INVOICE_MISMATCHED",
+                "PURCHASE_ORDER_ACCEPTED_ON_THE_GO",
                 "DUPLICATE_INVOICE_DETECTED",
                 "BANK_DETAILS_CHANGED",
                 "PAYMENT_FLAGGED",
@@ -35,7 +36,9 @@ const auditLogSchema = new mongoose.Schema(
                 "PAYMENT_REJECTED",
                 "PAYMENT_INITIATED",
                 "PAYMENT_SUCCESS",
-                "PAYMENT_FAILED"
+                "PAYMENT_FAILED",
+                "SUPPLIER_UPDATED",
+                "SUPPLIER_DELETED"
             ]
         },
 

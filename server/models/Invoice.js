@@ -84,6 +84,32 @@ const invoiceSchema = new mongoose.Schema(
             }
         },
 
+        subtotalPaise: {
+            type: Number,
+            min: 0,
+            validate: {
+                validator: (v) => v === undefined || v === null || Number.isSafeInteger(v),
+                message: "Subtotal must be an integer number of paise"
+            }
+        },
+
+        taxRatePercent: {
+            type: Number,
+            min: 0,
+            max: 100,
+            default: 0
+        },
+
+        taxAmountPaise: {
+            type: Number,
+            min: 0,
+            default: 0,
+            validate: {
+                validator: (v) => v === undefined || v === null || Number.isSafeInteger(v),
+                message: "Tax amount must be an integer number of paise"
+            }
+        },
+
         totalAmountPaise: {
             type: Number,
             required: true,

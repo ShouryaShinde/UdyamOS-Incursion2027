@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AppError } from "../../utils/AppError.js";
 import {
-    computeLineItemsTotalPaise,
+    computeTotalWithTaxPaise,
     rupeesToPaise
 } from "../../utils/currency.js";
 
@@ -26,9 +26,74 @@ export const extractedInvoiceSchema = z.object({
     invoiceDate: z.string().trim().nullable(),
     dueDate: z.string().trim().nullable(),
     items: z.array(extractedLineItemSchema),
+    subtotalRupees: z.number().finite().nonnegative().nullable(),
+    taxRatePercent: z.number().finite().min(0).max(100).nullable(),
+    taxAmountRupees: z.number().finite().nonnegative().nullable(),
     totalAmountRupees: z.number().finite().nonnegative().nullable(),
     bankDetails: extractedBankDetailsSchema
 });
+
+// Strict JSON Schema for Groq Structured Outputs (every object requires additionalProperties: false and all keys in required)
+const GROQ_INVOICE_JSON_SCHEMA = {
+    type: "object",
+    properties: {
+        invoiceNumber: { type: ["string", "null"] },
+        supplierName: { type: ["string", "null"] },
+        invoiceDate: { type: ["string", "null"] },
+        dueDate: { type: ["string", "null"] },
+        items: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    productName: { type: "string" },
+                    quantity: { type: "number" },
+                    unitPriceRupees: { type: "number" }
+                },
+                required: ["productName", "quantity", "unitPriceRupees"],
+                additionalProperties: false
+            }
+        },
+        subtotalRupees: { type: ["number", "null"] },
+        taxRatePercent: { type: ["number", "null"] },
+        taxAmountRupees: { type: ["number", "null"] },
+        totalAmountRupees: { type: ["number", "null"] },
+        bankDetails: {
+            anyOf: [
+                {
+                    type: "object",
+                    properties: {
+                        accountHolderName: { type: ["string", "null"] },
+                        accountNumber: { type: ["string", "null"] },
+                        ifscCode: { type: ["string", "null"] },
+                        bankName: { type: ["string", "null"] }
+                    },
+                    required: [
+                        "accountHolderName",
+                        "accountNumber",
+                        "ifscCode",
+                        "bankName"
+                    ],
+                    additionalProperties: false
+                },
+                { type: "null" }
+            ]
+        }
+    },
+    required: [
+        "invoiceNumber",
+        "supplierName",
+        "invoiceDate",
+        "dueDate",
+        "items",
+        "subtotalRupees",
+        "taxRatePercent",
+        "taxAmountRupees",
+        "totalAmountRupees",
+        "bankDetails"
+    ],
+    additionalProperties: false
+};
 
 const SYSTEM_PROMPT = [
     "You are an invoice data extraction assistant.",
@@ -37,14 +102,17 @@ const SYSTEM_PROMPT = [
     "Rules:",
     "- Use null for any field that is missing or unreadable. Never invent values.",
     "- Format invoiceDate and dueDate as YYYY-MM-DD when identifiable, otherwise null.",
-    "- For items, extract productName, numeric quantity (> 0), and unitPriceRupees (>= 0). If a line only shows a line total and quantity, derive unitPriceRupees only when unambiguous.",
-    "- For totalAmountRupees, return the grand total printed on the invoice as a number, or null if not found.",
+    "- For items, extract productName, numeric quantity (> 0), and unitPriceRupees (>= 0) using the pre-tax item rate/unit price. If a line only shows a line total and quantity, derive unitPriceRupees only when unambiguous.",
+    "- For subtotalRupees, return the pre-tax Sub Total printed on the invoice as a number, or null if not shown.",
+    "- For taxRatePercent, return the tax/GST percentage as a plain number (e.g. 5 for '5.00%', 18 for 'GST 18%'), or null if not shown.",
+    "- For taxAmountRupees, return the numeric tax amount if explicitly printed on the invoice, or null if only a tax percentage is printed.",
+    "- For totalAmountRupees, return the final grand total (including tax) printed on the invoice as a number, or null if not found.",
     "- For bankDetails, extract accountHolderName, accountNumber, ifscCode, and bankName if printed on the invoice; otherwise null."
 ].join("\n");
 
-const DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-const DEFAULT_OLLAMA_MODEL = "qwen2.5:7b-instruct";
-const OLLAMA_TIMEOUT_MS = 120000;
+const DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
+const GROQ_TIMEOUT_MS = 60000;
 
 function normalizeDateString(value) {
     if (!value || typeof value !== "string") return null;
@@ -56,8 +124,8 @@ function normalizeDateString(value) {
 }
 
 /**
- * Calls local Ollama to convert untrusted OCR text into a validated,
- * paise-normalized structured invoice payload with deterministic totals.
+ * Calls Groq Cloud (`openai/gpt-oss-20b`) to convert untrusted OCR text into a
+ * validated, paise-normalized structured invoice payload with deterministic totals.
  *
  * @param {string} ocrText
  * @returns {Promise<{
@@ -82,21 +150,38 @@ export async function extractStructuredInvoice(ocrText) {
         throw new AppError(400, "OCR text is empty; cannot extract structured invoice data.");
     }
 
-    const baseUrl = (process.env.OLLAMA_BASE_URL || DEFAULT_OLLAMA_BASE_URL).replace(/\/+$/, "");
-    const model = process.env.OLLAMA_MODEL || DEFAULT_OLLAMA_MODEL;
-    const jsonSchema = z.toJSONSchema(extractedInvoiceSchema);
+    const apiKey = process.env.GROQ_API_KEY?.trim();
+    if (!apiKey) {
+        throw new AppError(
+            503,
+            "GROQ_API_KEY is not configured. Add GROQ_API_KEY to server/.env and restart the server."
+        );
+    }
+
+    const baseUrl = (process.env.GROQ_BASE_URL || DEFAULT_GROQ_BASE_URL).replace(/\/+$/, "");
+    const model = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
 
     let response;
     try {
-        response = await fetch(`${baseUrl}/api/chat`, {
+        response = await fetch(`${baseUrl}/chat/completions`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${apiKey}`
+            },
+            signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
             body: JSON.stringify({
                 model,
+                temperature: 0,
                 stream: false,
-                options: { temperature: 0 },
-                format: jsonSchema,
+                response_format: {
+                    type: "json_schema",
+                    json_schema: {
+                        name: "extracted_invoice",
+                        strict: true,
+                        schema: GROQ_INVOICE_JSON_SCHEMA
+                    }
+                },
                 messages: [
                     { role: "system", content: SYSTEM_PROMPT },
                     {
@@ -108,11 +193,11 @@ export async function extractStructuredInvoice(ocrText) {
         });
     } catch (err) {
         if (err?.name === "TimeoutError" || err?.name === "AbortError") {
-            throw new AppError(504, "Local Ollama extraction timed out.");
+            throw new AppError(504, "Groq Cloud extraction timed out.");
         }
         throw new AppError(
             503,
-            `Could not reach local Ollama service at ${baseUrl}. Ensure Ollama is running and model '${model}' is available.`
+            `Could not reach Groq Cloud API at ${baseUrl} for model '${model}'.`
         );
     }
 
@@ -120,7 +205,7 @@ export async function extractStructuredInvoice(ocrText) {
         const errorText = await response.text().catch(() => "");
         throw new AppError(
             502,
-            `Ollama returned an error (${response.status}).`,
+            `Groq Cloud returned an error (${response.status}).`,
             errorText ? { upstream: errorText.slice(0, 500) } : null
         );
     }
@@ -129,26 +214,26 @@ export async function extractStructuredInvoice(ocrText) {
     try {
         envelope = await response.json();
     } catch {
-        throw new AppError(502, "Ollama returned a non-JSON HTTP response.");
+        throw new AppError(502, "Groq Cloud returned a non-JSON HTTP response.");
     }
 
-    const rawContent = envelope?.message?.content;
+    const rawContent = envelope?.choices?.[0]?.message?.content;
     if (typeof rawContent !== "string" || !rawContent.trim()) {
-        throw new AppError(502, "Ollama returned an empty extraction response.");
+        throw new AppError(502, "Groq Cloud returned an empty extraction response.");
     }
 
     let parsedJson;
     try {
         parsedJson = JSON.parse(rawContent);
     } catch {
-        throw new AppError(502, "Ollama returned invalid JSON that could not be parsed.");
+        throw new AppError(502, "Groq Cloud returned invalid JSON that could not be parsed.");
     }
 
     const validation = extractedInvoiceSchema.safeParse(parsedJson);
     if (!validation.success) {
         throw new AppError(
             502,
-            "Ollama extraction output failed schema validation.",
+            "Groq Cloud extraction output failed schema validation.",
             validation.error.issues.map((issue) => ({
                 path: issue.path.join("."),
                 message: issue.message
@@ -159,6 +244,7 @@ export async function extractStructuredInvoice(ocrText) {
     const data = validation.data;
 
     let items;
+    let extractedTaxAmountPaise = null;
     let llmReportedTotalPaise = null;
     try {
         items = data.items.map((item) => ({
@@ -167,18 +253,38 @@ export async function extractStructuredInvoice(ocrText) {
             unitPricePaise: rupeesToPaise(item.unitPriceRupees)
         }));
 
-        if (data.totalAmountRupees !== null) {
+        if (data.taxAmountRupees !== null && data.taxAmountRupees !== undefined) {
+            extractedTaxAmountPaise = rupeesToPaise(data.taxAmountRupees);
+        }
+
+        if (data.totalAmountRupees !== null && data.totalAmountRupees !== undefined) {
             llmReportedTotalPaise = rupeesToPaise(data.totalAmountRupees);
         }
     } catch (err) {
         throw new AppError(422, `Extracted monetary amount is invalid: ${err.message}`);
     }
 
-    const totalAmountPaise = items.length > 0 ? computeLineItemsTotalPaise(items) : 0;
+    let subtotalPaise = 0;
+    let taxRatePercent = data.taxRatePercent ?? 0;
+    let taxAmountPaise = 0;
+    let totalAmountPaise = 0;
+
+    if (items.length > 0) {
+        const totals = computeTotalWithTaxPaise({
+            items,
+            taxRatePercent,
+            taxAmountPaise: extractedTaxAmountPaise
+        });
+        subtotalPaise = totals.subtotalPaise;
+        taxRatePercent = totals.taxRatePercent;
+        taxAmountPaise = totals.taxAmountPaise;
+        totalAmountPaise = totals.totalAmountPaise;
+    }
+
     const totalMismatch =
         llmReportedTotalPaise !== null &&
         items.length > 0 &&
-        llmReportedTotalPaise !== totalAmountPaise;
+        Math.abs(llmReportedTotalPaise - totalAmountPaise) > 1;
 
     const bankDetails = data.bankDetails
         ? {
@@ -200,6 +306,9 @@ export async function extractStructuredInvoice(ocrText) {
         invoiceDate: normalizeDateString(data.invoiceDate),
         dueDate: normalizeDateString(data.dueDate),
         items,
+        subtotalPaise,
+        taxRatePercent,
+        taxAmountPaise,
         totalAmountPaise,
         llmReportedTotalPaise,
         totalMismatch,

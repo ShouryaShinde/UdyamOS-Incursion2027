@@ -8,6 +8,7 @@ import {
   createInvoice,
   createPurchaseOrder,
   createSupplier,
+  deleteSupplier,
   executePayment,
   fetchBootstrapState,
   getBudget,
@@ -22,6 +23,7 @@ import {
   sendPaymentSlipEmail,
   updateBudget,
   updateInvoiceDecision,
+  updateSupplier,
 } from '../services/api';
 import { useAuth } from './AuthContext';
 
@@ -126,19 +128,25 @@ export function AppDataProvider({ children }) {
     async (payload) => {
       try {
         const res = await createInvoice(payload);
-        const [invRes, payRes, budRes, supRes] = await Promise.allSettled([
+        const [invRes, payRes, budRes, supRes, poRes] = await Promise.allSettled([
           getInvoices(),
           getPayments(),
           getBudget(),
           getSuppliers(),
+          getPurchaseOrders(),
         ]);
         if (invRes.status === 'fulfilled') setInvoices(invRes.value);
         if (payRes.status === 'fulfilled') setPayments(payRes.value);
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
         if (supRes.status === 'fulfilled') setSuppliers(supRes.value);
+        if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
         showToast(
           res.verification?.requiresOwnerReview
-            ? 'Invoice saved and flagged for owner review.'
+            ? res.autoCreatedPo
+              ? `PO ${res.autoCreatedPo.poNumber} accepted on the go; invoice flagged for review.`
+              : 'Invoice saved and flagged for owner review.'
+            : res.autoCreatedPo
+            ? `PO ${res.autoCreatedPo.poNumber} accepted & invoice verified.`
             : 'Invoice verified and saved.'
         );
         return res;
@@ -345,6 +353,38 @@ export function AppDataProvider({ children }) {
     [showToast]
   );
 
+  const editSupplier = useCallback(
+    async (supplierId, data) => {
+      try {
+        const updated = await updateSupplier(supplierId, data);
+        const list = await getSuppliers();
+        setSuppliers(list);
+        showToast('Supplier details updated.');
+        return updated;
+      } catch (err) {
+        showToast(err?.message || 'Could not update supplier.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const removeSupplier = useCallback(
+    async (supplierId) => {
+      try {
+        const res = await deleteSupplier(supplierId);
+        const list = await getSuppliers();
+        setSuppliers(list);
+        showToast('Supplier deleted.');
+        return res;
+      } catch (err) {
+        showToast(err?.message || 'Could not delete supplier.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
   const reviewBankChange = useCallback(
     async (supplierId, historyId, decision, reason = '') => {
       try {
@@ -440,6 +480,8 @@ export function AppDataProvider({ children }) {
       reconcileAttemptAction,
       resendPaymentSlip,
       saveSupplier,
+      editSupplier,
+      removeSupplier,
       reviewBankChange,
       savePo,
       saveBudgetLimit,
@@ -472,6 +514,8 @@ export function AppDataProvider({ children }) {
       reconcileAttemptAction,
       resendPaymentSlip,
       saveSupplier,
+      editSupplier,
+      removeSupplier,
       reviewBankChange,
       savePo,
       saveBudgetLimit,

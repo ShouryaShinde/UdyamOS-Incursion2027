@@ -2,6 +2,7 @@ import express from "express";
 import { z } from "zod";
 import {
     createSupplier,
+    deleteSupplier,
     getSupplierById,
     listSuppliers,
     proposeBankDetailsChange,
@@ -42,15 +43,17 @@ const createSupplierSchema = z.object({
 });
 
 const updateSupplierSchema = z.object({
-    name: z.string().trim().min(1).optional(),
-    email: z.string().trim().email().toLowerCase().optional(),
+    name: z.string().trim().min(1, "Supplier name cannot be empty").optional(),
+    email: z.string().trim().email("Valid supplier email is required").toLowerCase().optional(),
     phone: z
         .string()
         .trim()
         .regex(/^[0-9]{10}$/, "Phone must be a 10-digit number")
+        .or(z.literal(""))
+        .nullable()
         .optional(),
     address: addressSchema.optional(),
-    gstin: z.string().trim().toUpperCase().optional(),
+    gstin: z.string().trim().toUpperCase().or(z.literal("")).nullable().optional(),
     isActive: z.boolean().optional()
 });
 
@@ -72,6 +75,7 @@ router.post("/", validateBody(createSupplierSchema), createSupplier);
 router.get("/", validateQuery(listSuppliersQuerySchema), listSuppliers);
 router.get("/:id", validateObjectIds("id"), getSupplierById);
 router.patch("/:id", validateObjectIds("id"), validateBody(updateSupplierSchema), updateSupplier);
+router.delete("/:id", validateObjectIds("id"), deleteSupplier);
 router.post(
     "/:id/bank-details",
     validateObjectIds("id"),

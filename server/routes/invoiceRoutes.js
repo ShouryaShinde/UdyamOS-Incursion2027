@@ -59,10 +59,13 @@ const createInvoiceSchema = z.object({
     invoiceDate: z.string().datetime({ offset: true }).or(z.string().date()),
     dueDate: z.string().datetime({ offset: true }).or(z.string().date()),
     items: z.array(lineItemSchema).min(1, "Invoice must contain at least one item"),
+    taxRatePercent: z.number().finite().min(0).max(100).optional(),
+    taxAmountPaise: paiseSchema.nullable().optional(),
     claimedTotalPaise: paiseSchema.nullable().optional(),
     extractedData: z.record(z.string(), z.unknown()).nullable().optional(),
     extractedBankDetails: extractedBankDetailsSchema,
-    autoApproveIfValid: z.boolean().optional()
+    autoApproveIfValid: z.boolean().optional(),
+    acceptPurchaseOnTheGo: z.boolean().optional()
 });
 
 const verifyInvoiceSchema = z.object({

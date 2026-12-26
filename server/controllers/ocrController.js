@@ -6,8 +6,8 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 /**
  * POST /api/ocr/extract
  * Expects auth + Multer middleware to run first and attach `req.file`.
- * Stores the image locally under /uploads, runs OCR, then runs local Ollama
- * structured extraction and returns validated paise-normalized JSON.
+ * Stores the image locally under /uploads, runs OCR, then runs Groq Cloud
+ * structured extraction (`openai/gpt-oss-20b`) and returns validated paise-normalized JSON.
  */
 export const handleInvoiceOCR = asyncHandler(async (req, res) => {
     if (!req.file) {

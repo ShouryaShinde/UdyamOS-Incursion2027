@@ -47,7 +47,7 @@
   3. Fixed `server/models/Invoice.js`: renamed `matchSatus` to `matchStatus`, added `fileHash` + non-unique lookup index, added `"failed"` to `paymentStatus` enum, added `dueDate >= invoiceDate` validation, trimmed `invoiceNumber`, and added `{ shopOwnerId: 1, createdAt: -1 }` index.
   4. Added minor schema polish & query indexes to `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`.
 - **Remaining Open Integration Item:**
-  - AWS S3 upload is intentionally out of scope (invoices are currently stored locally in `server/uploads/` and served at `/uploads`). Structured Ollama LLM extraction is now wired into `POST /api/ocr/extract` and `UploadInvoicePage.jsx`.
+  - AWS S3 upload is intentionally out of scope (invoices are currently stored locally in `server/uploads/` and served at `/uploads`). Structured Groq Cloud LLM extraction (`openai/gpt-oss-20b`) is wired into `POST /api/ocr/extract` and `UploadInvoicePage.jsx`.
 
 ---
 
@@ -59,7 +59,7 @@
 - [x] **Phase 4 — Invoice Verification Engine & Decision Flows:** Built `verificationEngine.js` (duplicate detection, server arithmetic recomputation, PO line-item matching, supplier/bank verification, extracted-bank-detail diffing, budget availability check) and `invoiceController`/`invoiceRoutes`.
 - [x] **Phase 5 — Weekly Budget & Mock Payment System:** Built `budgetService.js` (atomic conditional reservation/release/commit), `budgetController`/`budgetRoutes`, `mockPaymentService.js` (`PaymentAttempt` execution, idempotency, `unknown` reconciliation, retry), `paymentSlipService.js`, `emailService.js` (`nodemailer`), and updated `paymentController`/`paymentRoutes` (`/execute`, `/attempts/:attemptId/reconcile`, `/slip`, `/send-slip`).
 - [x] **Phase 6 — Audit & Activity Feed:** Built `auditController`/`auditRoutes` (`/api/audit-logs`).
-- [x] **Phase 7 — Teammate LLM Integration:** Wired local Ollama (`qwen2.5:7b-instruct`) structured extraction into `POST /api/ocr/extract` and pre-filled `UploadInvoicePage.jsx` with validated paise-normalized JSON. (Mock payment E2E tests verified against MongoDB Atlas.)
+- [x] **Phase 7 — Teammate LLM Integration:** Initially wired local Ollama (`qwen2.5:7b-instruct`), later migrated to Groq Cloud (`openai/gpt-oss-20b`) structured extraction into `POST /api/ocr/extract` and pre-filled `UploadInvoicePage.jsx` with validated paise-normalized JSON. (Mock payment E2E tests verified against MongoDB Atlas.)
 
 ---
 
@@ -239,3 +239,51 @@
   - Updated `client/src/services/api.js` (`resolveAssetUrl`, extended `extractInvoiceOCR`) and `client/src/pages/UploadInvoicePage.jsx` to preview uploaded images via `invoiceImageUrl`, pre-fill editable invoice/line-item fields in rupees, surface `totalMismatch` warnings, show extracted bank details as untrusted read-only info (optional diff check checkbox), and allow toggling raw OCR text.
   - Verified live Ollama extraction against `qwen2.5:7b-instruct` (correctly flagged `totalMismatch: true` for `131100` vs `140000` paise) and passed `client/` `vite build` (`dist/assets/index-BOqa11kY.js`, 950 ms).
 - **Next Suggested Action:** Run `npm install` in `server/` to install `nodemailer` (if missing locally), start the FastAPI OCR service, backend, and frontend, and test uploading an invoice image end-to-end.
+
+### Entry #19 — 2026-12-26
+- **Prompt Summary:** Remove the local Ollama `qwen2.5:7b-instruct` LLM implementation and integrate Groq Cloud model `openai/gpt-oss-20b` in its place.
+- **Operations Performed:**
+  - Rewrote `server/services/invoiceExtraction/llmExtractor.js` to call Groq Cloud OpenAI-compatible chat completions (`${GROQ_BASE_URL}/chat/completions`, default `https://api.groq.com/openai/v1`) with `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-20b`), `temperature: 0`, and strict structured output (`response_format: { type: 'json_schema', json_schema: { name: 'extracted_invoice', strict: true, schema: GROQ_INVOICE_JSON_SCHEMA } }`), keeping `extractedInvoiceSchema` Zod validation, rupee-to-paise normalization, `computeLineItemsTotalPaise`, `totalMismatch` tracking, and `AppError` handling (`400`/`502`/`503`/`504`).
+  - Updated JSDoc in `server/controllers/ocrController.js`.
+  - Replaced `OLLAMA_BASE_URL` / `OLLAMA_MODEL` with `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-20b`, and `GROQ_BASE_URL=https://api.groq.com/openai/v1` in `server/.env-example` and `server/.env` (`GROQ_API_KEY=` placeholder).
+  - Updated internal `draft.source` flag from `'ollama'` to `'llm'` in `client/src/pages/UploadInvoicePage.jsx`.
+  - Verified `server/app.js` imports cleanly and ran mocked `fetch` unit assertions for `extractStructuredInvoice` (`400` empty input, `503` missing key, `200` strict JSON schema + paise conversion + `totalMismatch: true`, `502` schema error, `504` timeout) — `ALL_GROQ_EXTRACTOR_CHECKS_PASSED`. Verified zero remaining `ollama|qwen|11434` matches across `server/`, `client/src/`, and `docs/AI_CONTEXT.md`.
+  - Noted pre-existing unresolved merge conflict markers from commit `5b4c255` in 6 client files (`Layout.jsx`, `MasterDataDrawer.jsx`, `ReceiptModal.jsx`, `Pill.jsx`, `InvoicesPage.jsx`, `UploadInvoicePage.jsx`) that currently block `vite build`.
+- **Next Suggested Action:** Add a valid `GROQ_API_KEY` to `server/.env`, restart `node server.js`, and resolve the pre-existing PR #15 merge conflict markers in `client/src/` before running `vite build`.
+
+### Entry #20 — 2026-12-26
+- **Prompt Summary:** Resolve all pre-existing git merge conflict markers in the frontend (`client/src/`) from PR #15 (`5b4c255`).
+- **Operations Performed:**
+  - Merged both sides cleanly (preserving dark-mode CSS theme tokens from `HEAD` alongside the payment/slip/PO/LLM features from `b0cfacd`) across all 6 conflicted files: `client/src/components/ui/Pill.jsx`, `client/src/components/Layout.jsx`, `client/src/components/ReceiptModal.jsx`, `client/src/pages/InvoicesPage.jsx`, `client/src/pages/UploadInvoicePage.jsx`, and `client/src/components/MasterDataDrawer.jsx`.
+  - Confirmed zero remaining conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) across `client/src/`, `server/`, and `docs/`.
+  - Verified `client/` `vite build` (`dist/assets/index-gr2gJ2YO.js`, 4.11 s) and `eslint client/src` both exited with code `0`.
+- **Next Suggested Action:** Add your `GROQ_API_KEY` to `server/.env` and start the app (`server` + `client` + `ocr-engine`).
+
+### Entry #21 — 2026-12-26
+- **Prompt Summary:** Fix invoice tax-rate extraction and PO matching when an invoice includes a tax percentage (e.g., `5.00%` causing `totalMismatch` and PO total comparison failures).
+- **Operations Performed:**
+  - Added `computeTotalWithTaxPaise` in `server/utils/currency.js` and added optional `subtotalPaise`, `taxRatePercent`, and `taxAmountPaise` fields to `server/models/Invoice.js`, `server/models/PurchaseOrder.js`, `server/routes/invoiceRoutes.js`, and `server/routes/purchaseOrderRoutes.js`.
+  - Extended `server/services/invoiceExtraction/llmExtractor.js` to extract `subtotalRupees`, `taxRatePercent`, and `taxAmountRupees` from OCR text and recompute tax-inclusive totals (`subtotalPaise + taxAmountPaise`) before checking `totalMismatch`.
+  - Updated `matchInvoiceAgainstPO` and `runVerificationEngine` in `server/services/verificationEngine.js` to compare line-item subtotals separately and handle both pre-tax POs (logging `PO_PRETAX_TAX_APPLIED` info note when items match) and taxed POs.
+  - Updated `client/src/utils/format.js` (`formatINR` displays 2 decimals when paise != 0), `client/src/services/api.js`, `client/src/pages/UploadInvoicePage.jsx`, `client/src/pages/InvoicesPage.jsx`, and `client/src/components/MasterDataDrawer.jsx` with editable `Tax Rate (%)` inputs and subtotal/tax breakdowns.
+  - Verified with Node assertions (`ALL_TAX_RATE_MATCHING_TESTS_PASSED`), `vite build`, and `eslint` (`0` errors).
+
+### Entry #22 — 2026-12-26
+- **Prompt Summary:** Add "Add new supplier on the go" and an option to verify purchases on the go (auto-creating a confirmed PO without manual PO entry when the owner accepts the purchase, while preserving the manual/existing PO flow).
+- **Operations Performed:**
+  - Exported `generateNextOrderNumber` from `server/controllers/purchaseOrderController.js` and added `acceptPurchaseOnTheGo` to `createInvoiceSchema` in `server/routes/invoiceRoutes.js`.
+  - Updated `createInvoice` in `server/controllers/invoiceController.js` so when `acceptPurchaseOnTheGo: true` and no existing PO was linked or auto-matched, it atomically creates a confirmed `PurchaseOrder` (`PO-YYYY-NNN`), records a `PURCHASE_ORDER_ACCEPTED_ON_THE_GO` audit log, marks `matchStatus: "matched"`, and runs supplier/bank/budget checks cleanly.
+  - Created `client/src/components/QuickAddSupplierModal.jsx` (pre-filling extracted supplier name & bank details when triggered from upload) and wired **Add new supplier** buttons + **Accept purchase on the go (no manual PO needed)** toggles into `client/src/pages/UploadInvoicePage.jsx` and `client/src/pages/InvoicesPage.jsx`, refreshing POs in `client/src/context/AppDataContext.jsx`.
+  - Verified backend schema/verification assertions (`ALL_BACKEND_CHECKS_PASSED`), `vite build` (`dist/assets/index-DKgAPUkQ.js`), and `eslint client/src` (`0` errors).
+- **Next Suggested Action:** Restart `node server.js` and test uploading a bill with a new supplier and on-the-go PO acceptance in the UI.
+
+### Entry #23 — 2026-12-26
+- **Prompt Summary:** Add options to edit supplier details and delete a supplier.
+- **Operations Performed:**
+  - Added `"SUPPLIER_UPDATED"` and `"SUPPLIER_DELETED"` to `server/models/AuditLog.js`.
+  - Updated `server/routes/supplierRoutes.js` (`DELETE /:id`, plus allowing empty-string clearing of `phone`/`gstin` on `PATCH /:id`).
+  - Updated `updateSupplier` (supports `$unset` for cleared optional fields + `SUPPLIER_UPDATED` audit log) and added `deleteSupplier` (checks `Invoice`, `PurchaseOrder`, and `Payment` references before deleting, returning `409` if linked records exist so payment/invoice history stays intact) in `server/controllers/supplierController.js`.
+  - Added `updateSupplier` and `deleteSupplier` (and returned `historyEntryId` from `proposeSupplierBankChange`) in `client/src/services/api.js`, and exposed `editSupplier` / `removeSupplier` in `client/src/context/AppDataContext.jsx`.
+  - Extended `client/src/components/QuickAddSupplierModal.jsx` to support editing existing suppliers (profile fields, active toggle, and opt-in bank detail replacement with optional immediate verification) and wired Edit/Delete controls (with inline confirmation and `Inactive` badge) into `client/src/components/MasterDataDrawer.jsx` and `client/src/pages/InvoicesPage.jsx`.
+  - Verified backend routes & `AuditLog` validation (`SUPPLIER_CRUD_BACKEND_CHECKS_PASSED`), `vite build` (`dist/assets/index-DUvNmMqP.js`, 1.70s), and `eslint client/src` (`0` errors).
+- **Next Suggested Action:** Restart `node server.js` and test editing or deleting a supplier in the **Suppliers & Payee Details** drawer.

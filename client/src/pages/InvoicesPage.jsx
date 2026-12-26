@@ -25,6 +25,7 @@ import IconCircle from '../components/ui/IconCircle';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import MasterDataDrawer from '../components/MasterDataDrawer';
 import ReceiptModal from '../components/ReceiptModal';
+import QuickAddSupplierModal from '../components/QuickAddSupplierModal';
 import { useAppData } from '../context/AppDataContext';
 import {
   downloadSummaryReport,
@@ -86,6 +87,7 @@ const EMPTY_INVOICE_FORM = () => ({
   purchaseOrderId: '',
   invoiceDate: todayStr(),
   dueDate: plusDaysStr(7),
+  taxRatePercent: '0',
   items: [{ productName: '', quantity: '1', unitPrice: '' }],
   includeExtractedBank: false,
   extractedBankDetails: {
@@ -96,6 +98,7 @@ const EMPTY_INVOICE_FORM = () => ({
     upiId: '',
   },
   autoApproveIfValid: false,
+  acceptPurchaseOnTheGo: false,
 });
 
 export default function InvoicesPage() {
@@ -120,6 +123,8 @@ export default function InvoicesPage() {
     resendPaymentSlip,
     saveBudgetLimit,
     saveSupplier,
+    editSupplier,
+    removeSupplier,
     reviewBankChange,
     savePo,
   } = useAppData();
@@ -136,6 +141,7 @@ export default function InvoicesPage() {
   const [invForm, setInvForm] = useState(EMPTY_INVOICE_FORM);
   const [invFormError, setInvFormError] = useState('');
   const [isSubmittingInvoice, setIsSubmittingInvoice] = useState(false);
+  const [quickSupplierOpen, setQuickSupplierOpen] = useState(false);
   const [overrideMap, setOverrideMap] = useState({});
   const [lastVerification, setLastVerification] = useState(null);
   const [busyPaymentId, setBusyPaymentId] = useState(null);
@@ -291,12 +297,16 @@ export default function InvoicesPage() {
       const result = await submitInvoice({
         invoiceNumber: invForm.invoiceNumber.trim() || null,
         supplierId: invForm.supplierId,
-        purchaseOrderId: invForm.purchaseOrderId || null,
+        purchaseOrderId: invForm.acceptPurchaseOnTheGo
+          ? null
+          : invForm.purchaseOrderId || null,
         invoiceDate: invForm.invoiceDate,
         dueDate: invForm.dueDate,
+        taxRatePercent: Math.max(0, Math.min(100, Number(invForm.taxRatePercent) || 0)),
         items: cleanItems,
         extractedBankDetails: extractedBank,
         autoApproveIfValid: invForm.autoApproveIfValid,
+        acceptPurchaseOnTheGo: invForm.acceptPurchaseOnTheGo,
       });
       setLastVerification(result);
       setInvForm(EMPTY_INVOICE_FORM());
@@ -367,6 +377,7 @@ export default function InvoicesPage() {
       ...EMPTY_INVOICE_FORM(),
       supplierId: String(po.supplierIdValue || ''),
       purchaseOrderId: String(po.id),
+      taxRatePercent: String(po.taxRatePercent || 0),
       items:
         Array.isArray(po.items) && po.items.length > 0
           ? po.items.map((it) => ({
@@ -380,30 +391,24 @@ export default function InvoicesPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const formComputedTotal = invForm.items.reduce(
+  const formSubtotal = invForm.items.reduce(
     (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
     0
   );
+  const formTaxRate = Math.max(0, Math.min(100, Number(invForm.taxRatePercent) || 0));
+  const formTaxAmount = Math.round((Math.round(formSubtotal * 100) * formTaxRate) / 100) / 100;
+  const formComputedTotal = formSubtotal + formTaxAmount;
 
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-<<<<<<< HEAD
-          <Pill>Invoices</Pill>
+          <Pill>Invoices &amp; Payments</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
             Invoices &amp; approvals
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Review flagged bills, manage your weekly budget, and export records.
-=======
-          <Pill>Invoices &amp; Payments</Pill>
-          <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-[#111111] sm:text-4xl">
-            Invoices &amp; approvals
-          </h1>
-          <p className="mt-1 text-sm text-[#666666] sm:text-base">
             Submit invoices with dummy payee details, verify against POs, confirm mock payments, and email slips.
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -475,9 +480,19 @@ export default function InvoicesPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Supplier *
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-muted">
+                    Supplier *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setQuickSupplierOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-ink underline decoration-brand-yellow decoration-2 underline-offset-2"
+                  >
+                    <Plus className="h-3 w-3" strokeWidth={2.5} />
+                    Add new
+                  </button>
+                </div>
                 <select
                   required
                   value={invForm.supplierId}
@@ -488,7 +503,7 @@ export default function InvoicesPage() {
                       purchaseOrderId: '',
                     })
                   }
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                 >
                   <option value="">Select supplier</option>
                   {suppliers.map((s) => (
@@ -499,15 +514,20 @@ export default function InvoicesPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                <label className="mb-1 block text-xs font-bold text-muted">
                   Purchase Order (auto-matches if left blank)
                 </label>
                 <select
-                  value={invForm.purchaseOrderId}
+                  value={invForm.acceptPurchaseOnTheGo ? '' : invForm.purchaseOrderId}
+                  disabled={invForm.acceptPurchaseOnTheGo}
                   onChange={(e) => setInvForm({ ...invForm, purchaseOrderId: e.target.value })}
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <option value="">Auto-match open PO (or No PO)</option>
+                  <option value="">
+                    {invForm.acceptPurchaseOnTheGo
+                      ? 'Auto-creating confirmed PO on the go'
+                      : 'Auto-match open PO (or No PO)'}
+                  </option>
                   {supplierPos.map((po) => {
                     const itemSummary = (po.items || [])
                       .slice(0, 2)
@@ -524,6 +544,25 @@ export default function InvoicesPage() {
                   })}
                 </select>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-gold-border bg-brand-yellow-soft px-3.5 py-2.5 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-bold text-ink">
+                <input
+                  type="checkbox"
+                  checked={invForm.acceptPurchaseOnTheGo}
+                  onChange={(e) =>
+                    setInvForm((prev) => ({
+                      ...prev,
+                      acceptPurchaseOnTheGo: e.target.checked,
+                      purchaseOrderId: e.target.checked ? '' : prev.purchaseOrderId,
+                      autoApproveIfValid: e.target.checked ? true : prev.autoApproveIfValid,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#111111]"
+                />
+                Accept purchase on the go (auto-create confirmed PO from this invoice — no manual PO needed)
+              </label>
             </div>
 
             {selectedPo && (
@@ -545,6 +584,7 @@ export default function InvoicesPage() {
                     onClick={() =>
                       setInvForm((prev) => ({
                         ...prev,
+                        taxRatePercent: String(selectedPo.taxRatePercent || 0),
                         items: (selectedPo.items || []).map((it) => ({
                           productName: it.name,
                           quantity: String(it.qty),
@@ -573,7 +613,7 @@ export default function InvoicesPage() {
               </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-bold text-[#666666]">
                   Invoice Date *
@@ -596,6 +636,21 @@ export default function InvoicesPage() {
                   value={invForm.dueDate}
                   onChange={(e) => setInvForm({ ...invForm, dueDate: e.target.value })}
                   className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#666666]">
+                  Tax Rate (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={invForm.taxRatePercent}
+                  onChange={(e) => setInvForm({ ...invForm, taxRatePercent: e.target.value })}
+                  placeholder="0"
+                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums focus:border-[#111111] focus:outline-none"
                 />
               </div>
             </div>
@@ -773,6 +828,11 @@ export default function InvoicesPage() {
               <div className="space-y-1">
                 <p className="text-sm font-black text-[#111111] tabular-nums">
                   Computed Total: {formatINR(formComputedTotal)}
+                  {formTaxRate > 0 && (
+                    <span className="ml-2 text-xs font-bold text-[#666666]">
+                      (Subtotal {formatINR(formSubtotal)} + {formTaxRate}% Tax {formatINR(formTaxAmount)})
+                    </span>
+                  )}
                 </p>
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-[#666666]">
                   <input
@@ -825,7 +885,11 @@ export default function InvoicesPage() {
                   {lastVerification.invoice.supplierName}
                   {lastVerification.verification?.matchedPurchaseOrder?.orderNumber
                     ? ` · PO ${lastVerification.verification.matchedPurchaseOrder.orderNumber}${
-                        lastVerification.verification?.autoMatchedPo ? ' (auto-matched)' : ''
+                        lastVerification.autoCreatedPo
+                          ? ' (accepted on the go)'
+                          : lastVerification.verification?.autoMatchedPo
+                          ? ' (auto-matched)'
+                          : ''
                       }`
                     : ''}{' '}
                   · {formatINR(lastVerification.invoice.amount)}
@@ -903,18 +967,13 @@ export default function InvoicesPage() {
                     <div className="flex items-start gap-3">
                       <IconCircle icon={AlertTriangle} size="sm" />
                       <div>
-<<<<<<< HEAD
-                        <p className="text-base font-black text-ink">{inv.supplierName}</p>
-                        <p className="text-xs text-muted">
-=======
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-base font-black text-[#111111]">{inv.supplierName}</p>
+                          <p className="text-base font-black text-ink">{inv.supplierName}</p>
                           <Pill variant={getMatchStatusVariant(inv.matchStatus)} size="sm">
                             {(inv.matchStatus || 'pending').replace(/_/g, ' ')}
                           </Pill>
                         </div>
-                        <p className="text-xs text-[#666666]">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+                        <p className="text-xs text-muted">
                           {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
                         </p>
                       </div>
@@ -1359,16 +1418,10 @@ export default function InvoicesPage() {
             <div>
               <h2 className="text-xl font-black text-ink">Weekly budget limit</h2>
               {budget ? (
-<<<<<<< HEAD
                 <p className="mt-0.5 text-sm text-muted tabular-nums">
-                  Spent {formatINR(budget.spent)} of {formatINR(budget.limit)} ·{' '}
-                  <span className="font-bold text-ink">
-=======
-                <p className="mt-0.5 text-sm text-[#666666] tabular-nums">
                   Spent {formatINR(budget.spent)} · Reserved {formatINR(budget.reserved || 0)} of{' '}
                   {formatINR(budget.limit)} ·{' '}
-                  <span className="font-bold text-[#111111]">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+                  <span className="font-bold text-ink">
                     {formatINR(remaining)} left
                   </span>
                 </p>
@@ -1399,13 +1452,8 @@ export default function InvoicesPage() {
         {budget && (
           <div className="mt-4 h-3 w-full overflow-hidden rounded-full border border-border bg-surface">
             <div
-<<<<<<< HEAD
               className="h-full rounded-full bg-brand-yellow transition-all duration-300"
-              style={{ width: `${spentPct}%` }}
-=======
-              className="h-full rounded-full bg-[#FFC914] transition-all duration-300"
               style={{ width: `${committedPct}%` }}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
             />
           </div>
         )}
@@ -1628,6 +1676,8 @@ export default function InvoicesPage() {
         suppliers={suppliers}
         purchaseOrders={purchaseOrders}
         onAddSupplier={saveSupplier}
+        onUpdateSupplier={editSupplier}
+        onDeleteSupplier={removeSupplier}
         onReviewBankChange={reviewBankChange}
         onAddPo={savePo}
       />
@@ -1639,6 +1689,23 @@ export default function InvoicesPage() {
         onSendSlipEmail={handleSendSlipEmailFromModal}
         isSendingEmail={isSendingEmail}
       />
+
+      {quickSupplierOpen && (
+        <QuickAddSupplierModal
+          isOpen={quickSupplierOpen}
+          onClose={() => setQuickSupplierOpen(false)}
+          onSaveSupplier={saveSupplier}
+          onCreated={(created) => {
+            if (created?.id) {
+              setInvForm((prev) => ({
+                ...prev,
+                supplierId: created.id,
+                purchaseOrderId: '',
+              }));
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

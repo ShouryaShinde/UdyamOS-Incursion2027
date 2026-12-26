@@ -55,3 +55,63 @@ export const computeLineItemsTotalPaise = (items) => {
     return totalPaise;
 };
 
+/**
+ * Recomputes subtotal, tax amount, and grand total in paise from line items and optional tax rate.
+ */
+export const computeTotalWithTaxPaise = ({
+    items,
+    taxRatePercent = 0,
+    taxAmountPaise = null
+}) => {
+    const subtotalPaise = computeLineItemsTotalPaise(items);
+    const parsedRate =
+        taxRatePercent === null || taxRatePercent === undefined ? 0 : Number(taxRatePercent);
+
+    if (!Number.isFinite(parsedRate) || parsedRate < 0 || parsedRate > 100) {
+        throw new Error("Tax rate percent must be between 0 and 100");
+    }
+
+    let resolvedRate = Number(parsedRate.toFixed(4));
+    let resolvedTaxPaise;
+
+    if (resolvedRate > 0) {
+        const expectedTaxPaise = Math.round((subtotalPaise * resolvedRate) / 100);
+        if (
+            taxAmountPaise !== null &&
+            taxAmountPaise !== undefined &&
+            Number.isSafeInteger(taxAmountPaise) &&
+            taxAmountPaise >= 0 &&
+            Math.abs(taxAmountPaise - expectedTaxPaise) <= 100
+        ) {
+            resolvedTaxPaise = taxAmountPaise;
+        } else {
+            resolvedTaxPaise = expectedTaxPaise;
+        }
+    } else if (
+        taxAmountPaise !== null &&
+        taxAmountPaise !== undefined &&
+        Number.isSafeInteger(taxAmountPaise) &&
+        taxAmountPaise > 0
+    ) {
+        resolvedTaxPaise = taxAmountPaise;
+        resolvedRate =
+            subtotalPaise > 0
+                ? Number(((resolvedTaxPaise / subtotalPaise) * 100).toFixed(2))
+                : 0;
+    } else {
+        resolvedTaxPaise = 0;
+    }
+
+    const totalAmountPaise = subtotalPaise + resolvedTaxPaise;
+    if (!Number.isSafeInteger(totalAmountPaise)) {
+        throw new Error("Total amount exceeds safe integer range");
+    }
+
+    return {
+        subtotalPaise,
+        taxRatePercent: resolvedRate,
+        taxAmountPaise: resolvedTaxPaise,
+        totalAmountPaise
+    };
+};
+

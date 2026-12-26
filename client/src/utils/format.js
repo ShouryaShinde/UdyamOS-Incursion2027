@@ -4,6 +4,13 @@ const INR_FORMATTER = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+const INR_PAISE_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const NUMBER_FORMATTER = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
@@ -11,7 +18,11 @@ const NUMBER_FORMATTER = new Intl.NumberFormat('en-IN', {
 export function formatINR(amount) {
   const num = Number(amount);
   if (!Number.isFinite(num)) return '—';
-  return INR_FORMATTER.format(num);
+  const roundedPaise = Math.round(num * 100);
+  if (Math.abs(roundedPaise % 100) !== 0) {
+    return INR_PAISE_FORMATTER.format(roundedPaise / 100);
+  }
+  return INR_FORMATTER.format(roundedPaise / 100);
 }
 
 export function formatIndianNumber(amount) {

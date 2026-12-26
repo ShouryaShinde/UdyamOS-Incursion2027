@@ -20,6 +20,7 @@ import Pill from '../components/ui/Pill';
 import Button from '../components/ui/Button';
 import IconCircle from '../components/ui/IconCircle';
 import { LoadingState } from '../components/ui/StateViews';
+import QuickAddSupplierModal from '../components/QuickAddSupplierModal';
 import { extractInvoiceOCR, resolveAssetUrl, uploadInvoice } from '../services/api';
 import { useAppData } from '../context/AppDataContext';
 import { formatINR, formatShortDate } from '../utils/format';
@@ -39,7 +40,8 @@ function paiseToInputRupees(paise) {
 
 export default function UploadInvoicePage() {
   const navigate = useNavigate();
-  const { stock, suppliers, purchaseOrders, invoices, confirmInvoice, submitInvoice } = useAppData();
+  const { stock, suppliers, purchaseOrders, invoices, confirmInvoice, submitInvoice, saveSupplier } =
+    useAppData();
 
   const fileRef = useRef(null);
   const cameraRef = useRef(null);
@@ -63,6 +65,7 @@ export default function UploadInvoicePage() {
   const [extractedInvoiceNumber, setExtractedInvoiceNumber] = useState('');
   const [extractedSupplierName, setExtractedSupplierName] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [taxRatePercent, setTaxRatePercent] = useState('0');
   const [includeExtractedBankDetails, setIncludeExtractedBankDetails] = useState(false);
   const [draft, setDraft] = useState(null);
   const [lines, setLines] = useState([]);
@@ -70,6 +73,9 @@ export default function UploadInvoicePage() {
   const [choosingLineId, setChoosingLineId] = useState(null);
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [selectedPoId, setSelectedPoId] = useState('');
+  const [acceptPurchaseOnTheGo, setAcceptPurchaseOnTheGo] = useState(false);
+  const [autoApproveOnTheGo, setAutoApproveOnTheGo] = useState(true);
+  const [quickSupplierOpen, setQuickSupplierOpen] = useState(false);
   const [dueDate, setDueDate] = useState(() =>
     new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   );
@@ -91,6 +97,7 @@ export default function UploadInvoicePage() {
     setExtractedInvoiceNumber('');
     setExtractedSupplierName('');
     setInvoiceDate(new Date().toISOString().slice(0, 10));
+    setTaxRatePercent('0');
     setIncludeExtractedBankDetails(false);
     setDraft(null);
     setLines([]);
@@ -100,6 +107,9 @@ export default function UploadInvoicePage() {
     setChoosingLineId(null);
     setSelectedSupplierId('');
     setSelectedPoId('');
+    setAcceptPurchaseOnTheGo(false);
+    setAutoApproveOnTheGo(true);
+    setQuickSupplierOpen(false);
     setStep(1);
   };
 
@@ -141,6 +151,11 @@ export default function UploadInvoicePage() {
           setDueDate(
             sd.dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
           );
+          setTaxRatePercent(
+            sd.taxRatePercent !== null && sd.taxRatePercent !== undefined
+              ? String(sd.taxRatePercent)
+              : '0'
+          );
 
           // Pre-select supplier only when there is a clear name match (owner can always change it)
           if (sd.supplierName) {
@@ -175,10 +190,13 @@ export default function UploadInvoicePage() {
             : [];
 
           setDraft({
-            source: 'ollama',
+            source: 'llm',
             invoiceNumber: sd.invoiceNumber || '',
             supplierName: sd.supplierName || '',
             invoiceDate: sd.invoiceDate || new Date().toISOString().slice(0, 10),
+            subtotalPaise: sd.subtotalPaise ?? sd.totalAmountPaise ?? 0,
+            taxRatePercent: sd.taxRatePercent ?? 0,
+            taxAmountPaise: sd.taxAmountPaise ?? 0,
             totalAmountPaise: sd.totalAmountPaise ?? 0,
             llmReportedTotalPaise: sd.llmReportedTotalPaise ?? null,
             totalMismatch: Boolean(sd.totalMismatch),
@@ -351,7 +369,7 @@ export default function UploadInvoicePage() {
       return;
     }
     const finalInvNumber =
-      draft?.source === 'ollama'
+      draft?.source === 'llm'
         ? extractedInvoiceNumber.trim()
         : typeof draft?.invoiceNumber === 'string'
         ? draft.invoiceNumber.trim()
@@ -383,13 +401,20 @@ export default function UploadInvoicePage() {
       await submitInvoice({
         invoiceNumber: finalInvNumber,
         supplierId: selectedSupplierId,
-        purchaseOrderId: selectedPoId || null,
+        purchaseOrderId: acceptPurchaseOnTheGo ? null : selectedPoId || null,
         invoiceDate:
-          draft?.source === 'ollama'
+          draft?.source === 'llm'
             ? invoiceDate
             : draft?.invoiceDate || new Date().toISOString().slice(0, 10),
         dueDate,
         items: activeLines,
+        ...(draft?.source === 'llm' ? { taxRatePercent: parsedTaxRate } : {}),
+        ...(acceptPurchaseOnTheGo
+          ? {
+              acceptPurchaseOnTheGo: true,
+              autoApproveIfValid: Boolean(autoApproveOnTheGo),
+            }
+          : {}),
         invoiceImageUrl: invoiceImageUrl || uploadedFile?.url || null,
         extractedData: ocrResult?.structuredData || null,
         ...(bankDetailsToSend ? { extractedBankDetails: bankDetailsToSend } : {}),
@@ -405,9 +430,22 @@ export default function UploadInvoicePage() {
   const displayPreviewUrl = invoiceImageUrl ? resolveAssetUrl(invoiceImageUrl) : previewUrl;
 
   const unresolvedCount = lines.filter((l) => !l.resolved && !l.skipped).length;
-  const activeTotal = lines
+  const activeSubtotal = lines
     .filter((l) => !l.skipped)
     .reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
+  const parsedTaxRate =
+    draft?.source === 'llm'
+      ? Math.max(0, Math.min(100, Number(taxRatePercent) || 0))
+      : 0;
+  const activeTaxAmount =
+    draft?.source === 'llm'
+      ? Math.round((Math.round(activeSubtotal * 100) * parsedTaxRate) / 100) / 100
+      : 0;
+  const activeTotal = activeSubtotal + activeTaxAmount;
+  const liveTotalMismatch =
+    draft?.llmReportedTotalPaise !== null &&
+    draft?.llmReportedTotalPaise !== undefined &&
+    Math.abs(draft.llmReportedTotalPaise - Math.round(activeTotal * 100)) > 1;
 
   return (
     <div className="space-y-6">
@@ -535,19 +573,11 @@ export default function UploadInvoicePage() {
               />
 
               <IconCircle icon={UploadCloud} size="lg" />
-<<<<<<< HEAD
               <h2 className="mt-4 text-xl font-black text-ink">
-                Drop your bill photo or PDF here
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Supports JPG, PNG, WEBP, or PDF up to 10 MB
-=======
-              <h2 className="mt-4 text-xl font-black text-[#111111]">
                 Drop your bill photo here
               </h2>
-              <p className="mt-1 text-sm text-[#666666]">
+              <p className="mt-1 text-sm text-muted">
                 Supports JPG, JPEG, PNG, or WEBP up to 10 MB
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
               </p>
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -593,32 +623,11 @@ export default function UploadInvoicePage() {
       {step === 3 && draft && (
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="p-5 lg:col-span-5">
-<<<<<<< HEAD
             <h2 className="text-lg font-black text-ink">Bill summary</h2>
-            <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Supplier</span>
-                <span className="font-bold text-ink text-right">{draft.supplierName}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Invoice #</span>
-                <span className="font-bold text-ink">{draft.invoiceNumber}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Date</span>
-                <span className="font-bold text-ink">{draft.invoiceDate}</span>
-              </div>
-              <div className="flex justify-between gap-2 border-t border-border pt-2">
-                <span className="font-bold text-ink">Total</span>
-                <span className="text-lg font-black text-ink tabular-nums">
-                  {formatINR(activeTotal)}
-                </span>
-=======
-            <h2 className="text-lg font-black text-[#111111]">Bill summary</h2>
-            {draft.source === 'ollama' ? (
-              <div className="mt-4 space-y-3 rounded-xl border border-[#E4E4DF] bg-white p-4 text-xs">
+            {draft.source === 'llm' ? (
+              <div className="mt-4 space-y-3 rounded-xl border border-border bg-surface p-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-black uppercase tracking-wider text-[#666666]">
+                  <span className="font-black uppercase tracking-wider text-muted">
                     Extracted Fields (Review & Edit)
                   </span>
                   {ocrResult?.modelMode && (
@@ -628,74 +637,100 @@ export default function UploadInvoicePage() {
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-[#111111]">Invoice Number *</label>
+                  <label className="mb-1 block font-bold text-ink">Invoice Number *</label>
                   <input
                     type="text"
                     value={extractedInvoiceNumber}
                     onChange={(e) => setExtractedInvoiceNumber(e.target.value)}
                     placeholder="e.g. INV-2026-001"
-                    className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    className="min-h-[40px] w-full rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink focus:border-ink focus:bg-surface focus:outline-none"
                   />
                 </div>
                 {extractedSupplierName && (
-                  <p className="rounded-lg bg-[#FFF4C2] px-3 py-2 text-[11px] font-bold text-[#111111]">
+                  <p className="rounded-lg bg-brand-yellow-soft px-3 py-2 text-[11px] font-bold text-ink">
                     Detected supplier: &ldquo;{extractedSupplierName}&rdquo;
                   </p>
                 )}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block font-bold text-[#111111]">Invoice Date *</label>
+                    <label className="mb-1 block font-bold text-ink">Invoice Date *</label>
                     <input
                       type="date"
                       value={invoiceDate}
                       onChange={(e) => setInvoiceDate(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                      className="min-h-[40px] w-full rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-ink focus:border-ink focus:bg-surface focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
+                    <label className="mb-1 block font-bold text-ink">Due Date *</label>
                     <input
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                      className="min-h-[40px] w-full rounded-xl border border-border bg-card px-2.5 text-xs font-bold text-ink focus:border-ink focus:bg-surface focus:outline-none"
                     />
                   </div>
                 </div>
-                <div className="flex justify-between gap-2 border-t border-[#E4E4DF] pt-2 text-sm">
-                  <span className="font-bold text-[#111111]">Recomputed Total</span>
-                  <span className="text-lg font-black text-[#111111] tabular-nums">
-                    {formatINR(activeTotal)}
-                  </span>
+                <div>
+                  <label className="mb-1 block font-bold text-ink">Tax Rate (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={taxRatePercent}
+                    onChange={(e) => setTaxRatePercent(e.target.value)}
+                    placeholder="0"
+                    className="min-h-[40px] w-full rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink tabular-nums focus:border-ink focus:bg-surface focus:outline-none"
+                  />
                 </div>
-                {draft.totalMismatch && draft.llmReportedTotalPaise !== null && (
+                <div className="space-y-1.5 border-t border-border pt-2.5">
+                  <div className="flex justify-between gap-2 text-xs text-muted">
+                    <span>Items Subtotal</span>
+                    <span className="font-bold text-ink tabular-nums">
+                      {formatINR(activeSubtotal)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-xs text-muted">
+                    <span>Tax ({parsedTaxRate}%)</span>
+                    <span className="font-bold text-ink tabular-nums">
+                      {formatINR(activeTaxAmount)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2 pt-1 text-sm">
+                    <span className="font-bold text-ink">Recomputed Total</span>
+                    <span className="text-lg font-black text-ink tabular-nums">
+                      {formatINR(activeTotal)}
+                    </span>
+                  </div>
+                </div>
+                {liveTotalMismatch && (
                   <div className="flex items-start gap-2 rounded-xl border border-[#B91C1C] bg-[#FEE2E2] px-3 py-2 text-[11px] font-bold text-[#991B1B]">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
                     <span>
                       Printed/LLM total ({formatINR(draft.llmReportedTotalPaise / 100)}) does not
-                      match recomputed line items ({formatINR(draft.totalAmountPaise / 100)}).
-                      Please verify quantities and prices.
+                      match recomputed total ({formatINR(activeTotal)}). Please verify items or tax rate.
                     </span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="mt-4 space-y-2 rounded-xl border border-[#E4E4DF] bg-white p-4 text-sm">
+              <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#666666]">Supplier</span>
-                  <span className="font-bold text-[#111111] text-right">{draft.supplierName}</span>
+                  <span className="text-muted">Supplier</span>
+                  <span className="font-bold text-ink text-right">{draft.supplierName}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#666666]">Invoice #</span>
-                  <span className="font-bold text-[#111111]">{draft.invoiceNumber}</span>
+                  <span className="text-muted">Invoice #</span>
+                  <span className="font-bold text-ink">{draft.invoiceNumber}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#666666]">Date</span>
-                  <span className="font-bold text-[#111111]">{draft.invoiceDate}</span>
+                  <span className="text-muted">Date</span>
+                  <span className="font-bold text-ink">{draft.invoiceDate}</span>
                 </div>
-                <div className="flex justify-between gap-2 border-t border-[#E4E4DF] pt-2">
-                  <span className="font-bold text-[#111111]">Total</span>
-                  <span className="text-lg font-black text-[#111111] tabular-nums">
+                <div className="flex justify-between gap-2 border-t border-border pt-2">
+                  <span className="font-bold text-ink">Total</span>
+                  <span className="text-lg font-black text-ink tabular-nums">
                     {formatINR(activeTotal)}
                   </span>
                 </div>
@@ -703,11 +738,11 @@ export default function UploadInvoicePage() {
             )}
 
             {draft.bankDetails && (
-              <div className="mt-4 space-y-2 rounded-xl border border-[#111111] bg-[#FFF4C2] p-4 text-xs">
-                <p className="font-black uppercase tracking-wider text-[#111111]">
+              <div className="mt-4 space-y-2 rounded-xl border border-gold-border bg-brand-yellow-soft p-4 text-xs">
+                <p className="font-black uppercase tracking-wider text-ink">
                   Bank Details Found on Invoice (Untrusted)
                 </p>
-                <div className="space-y-1 text-[#111111]">
+                <div className="space-y-1 text-ink">
                   {draft.bankDetails.accountHolderName && (
                     <p>
                       Holder: <span className="font-bold">{draft.bankDetails.accountHolderName}</span>
@@ -729,7 +764,7 @@ export default function UploadInvoicePage() {
                     </p>
                   )}
                 </div>
-                <label className="mt-2 flex cursor-pointer items-center gap-2 font-bold text-[#111111]">
+                <label className="mt-2 flex cursor-pointer items-center gap-2 font-bold text-ink">
                   <input
                     type="checkbox"
                     checked={includeExtractedBankDetails}
@@ -738,25 +773,35 @@ export default function UploadInvoicePage() {
                   />
                   <span>Check these against supplier&apos;s verified bank details</span>
                 </label>
-                <p className="text-[11px] text-[#666666]">
+                <p className="text-[11px] text-muted">
                   Verified supplier bank details are never overwritten automatically.
                 </p>
               </div>
             )}
 
-            <div className="mt-4 space-y-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-4 text-xs">
-              <p className="font-black uppercase tracking-wider text-[#666666]">
+            <div className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4 text-xs">
+              <p className="font-black uppercase tracking-wider text-muted">
                 Payment Verification Details
               </p>
               <div>
-                <label className="mb-1 block font-bold text-[#111111]">Supplier *</label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="font-bold text-ink">Supplier *</label>
+                  <button
+                    type="button"
+                    onClick={() => setQuickSupplierOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-ink underline decoration-brand-yellow decoration-2 underline-offset-2"
+                  >
+                    <Plus className="h-3 w-3" strokeWidth={2.5} />
+                    Add new supplier
+                  </button>
+                </div>
                 <select
                   value={selectedSupplierId}
                   onChange={(e) => {
                     setSelectedSupplierId(e.target.value);
                     setSelectedPoId('');
                   }}
-                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-ink focus:outline-none"
                 >
                   <option value="">Select verified supplier...</option>
                   {suppliers.map((s) => (
@@ -765,18 +810,22 @@ export default function UploadInvoicePage() {
                     </option>
                   ))}
                 </select>
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
               </div>
               <div>
-                <label className="mb-1 block font-bold text-[#111111]">
+                <label className="mb-1 block font-bold text-ink">
                   Purchase Order (auto-matches if left blank)
                 </label>
                 <select
-                  value={selectedPoId}
+                  value={acceptPurchaseOnTheGo ? '' : selectedPoId}
+                  disabled={acceptPurchaseOnTheGo}
                   onChange={(e) => setSelectedPoId(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <option value="">Auto-match open PO (or No PO)</option>
+                  <option value="">
+                    {acceptPurchaseOnTheGo
+                      ? 'Auto-creating confirmed PO on the go'
+                      : 'Auto-match open PO (or No PO)'}
+                  </option>
                   {purchaseOrders
                     .filter(
                       (po) =>
@@ -806,7 +855,37 @@ export default function UploadInvoicePage() {
                     })}
                 </select>
               </div>
-            {draft.source !== 'ollama' && (
+              <div className="space-y-2 rounded-xl border border-gold-border bg-brand-yellow-soft p-3">
+                <label className="flex cursor-pointer items-start gap-2 font-bold text-ink">
+                  <input
+                    type="checkbox"
+                    checked={acceptPurchaseOnTheGo}
+                    onChange={(e) => {
+                      setAcceptPurchaseOnTheGo(e.target.checked);
+                      if (e.target.checked) setSelectedPoId('');
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-[#111111]"
+                  />
+                  <span>
+                    Accept purchase on the go (no manual PO needed)
+                    <span className="mt-0.5 block text-[11px] font-normal text-muted">
+                      Confirm these items, prices &amp; tax as an accepted Purchase Order and verify immediately.
+                    </span>
+                  </span>
+                </label>
+                {acceptPurchaseOnTheGo && (
+                  <label className="flex cursor-pointer items-center gap-2 pl-6 text-[11px] font-bold text-ink">
+                    <input
+                      type="checkbox"
+                      checked={autoApproveOnTheGo}
+                      onChange={(e) => setAutoApproveOnTheGo(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-[#111111]"
+                    />
+                    Auto-approve &amp; reserve weekly budget if all checks pass
+                  </label>
+                )}
+              </div>
+            {draft.source !== 'llm' && (
               <div>
                 <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
                 <input
@@ -819,13 +898,8 @@ export default function UploadInvoicePage() {
             )}
             </div>
 
-<<<<<<< HEAD
-            {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface p-2">
-=======
             {displayPreviewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && (
-              <div className="mt-4 overflow-hidden rounded-xl border border-[#E4E4DF] bg-white p-2">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+              <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface p-2">
                 <img
                   src={displayPreviewUrl}
                   alt="Uploaded bill preview"
@@ -847,28 +921,19 @@ export default function UploadInvoicePage() {
           <div className="space-y-4 lg:col-span-7">
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-<<<<<<< HEAD
                 <h2 className="text-lg font-black text-ink">
-                  Found {lines.length} items.{' '}
-=======
-                <h2 className="text-lg font-black text-[#111111]">
                   Found {lines.length} {lines.length === 1 ? 'item' : 'items'}.{' '}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                   {unresolvedCount > 0 ? (
                     <span className="rounded-md bg-brand-yellow text-brand-black px-2 py-0.5 text-base">
                       {unresolvedCount} {unresolvedCount === 1 ? 'needs' : 'need'} a quick check.
                     </span>
                   ) : (
-<<<<<<< HEAD
-                    <span className="text-muted font-bold">Ready to save.</span>
-=======
-                    <span className="text-[#666666] font-bold">
-                      {draft.source === 'ollama' ? 'Review & edit before saving.' : 'Ready to save.'}
+                    <span className="text-muted font-bold">
+                      {draft.source === 'llm' ? 'Review & edit before saving.' : 'Ready to save.'}
                     </span>
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
                   )}
                 </h2>
-                {draft.source === 'ollama' && (
+                {draft.source === 'llm' && (
                   <Button variant="outline" size="sm" onClick={handleAddLineItem}>
                     <Plus className="h-4 w-4" strokeWidth={2.2} />
                     Add item
@@ -877,13 +942,13 @@ export default function UploadInvoicePage() {
               </div>
 
               <div className="mt-4 space-y-3">
-                {draft.source === 'ollama' && lines.length === 0 && (
+                {draft.source === 'llm' && lines.length === 0 && (
                   <p className="rounded-xl border border-dashed border-[#C8C8C1] bg-[#F5F6F1] p-4 text-sm text-[#666666]">
                     No line items were detected automatically. Click <strong>Add item</strong> to enter them manually.
                   </p>
                 )}
                 {lines.map((line) => {
-                  if (draft.source === 'ollama') {
+                  if (draft.source === 'llm') {
                     return (
                       <div
                         key={line.id}
@@ -1056,20 +1121,20 @@ export default function UploadInvoicePage() {
                 <p className="text-sm text-muted">
                   {unresolvedCount > 0
                     ? `Confirm ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'item' : 'items'} to continue.`
-                    : draft.source === 'ollama'
+                    : draft.source === 'llm'
                     ? 'Select a supplier and save to run verification checks.'
                     : 'Everything looks good. Ready to update stock.'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant={draft.source === 'ollama' ? 'primary' : 'secondary'}
+                    variant={draft.source === 'llm' ? 'primary' : 'secondary'}
                     size="lg"
                     disabled={unresolvedCount > 0 || isSubmittingPaymentCheck || !selectedSupplierId}
                     onClick={handleSubmitForPaymentVerification}
                   >
                     {isSubmittingPaymentCheck ? 'Verifying...' : 'Save for Payment Verification'}
                   </Button>
-                  {draft.source !== 'ollama' && (
+                  {draft.source !== 'llm' && (
                     <Button
                       variant="primary"
                       size="lg"
@@ -1126,17 +1191,12 @@ export default function UploadInvoicePage() {
         <Card className="p-6 sm:p-8">
           <div className="mx-auto max-w-2xl text-center">
             <IconCircle icon={Check} size="lg" className="mx-auto" />
-<<<<<<< HEAD
             <div className="mx-auto mt-4 w-fit rounded-xl bg-brand-yellow-soft px-4 py-1.5 text-sm font-bold text-ink">
-              {stockChanges.length > 0 ? 'Stock updated.' : 'Invoice uploaded.'}
-=======
-            <div className="mx-auto mt-4 w-fit rounded-xl bg-[#FFF4C2] px-4 py-1.5 text-sm font-bold text-[#111111]">
               {stockChanges.length > 0
                 ? 'Stock updated.'
                 : ocrResult
                 ? 'OCR extraction complete.'
                 : 'Invoice uploaded.'}
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
             </div>
             <h2 className="mt-3 text-3xl font-black text-ink">
               {stockChanges.length > 0
@@ -1155,13 +1215,8 @@ export default function UploadInvoicePage() {
                 : 'Your invoice details were submitted.'}
             </p>
 
-<<<<<<< HEAD
-            {previewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
-              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-border bg-surface p-2">
-=======
             {displayPreviewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
-              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-[#E4E4DF] bg-white p-2">
->>>>>>> b0cfacdc37f2553c7ff9d94cd6ede6bebacffb16
+              <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-border bg-surface p-2">
                 <img
                   src={displayPreviewUrl}
                   alt="Uploaded bill"
@@ -1244,6 +1299,22 @@ export default function UploadInvoicePage() {
             </div>
           </div>
         </Card>
+      )}
+
+      {quickSupplierOpen && (
+        <QuickAddSupplierModal
+          isOpen={quickSupplierOpen}
+          onClose={() => setQuickSupplierOpen(false)}
+          onSaveSupplier={saveSupplier}
+          onCreated={(created) => {
+            if (created?.id) {
+              setSelectedSupplierId(created.id);
+              setSelectedPoId('');
+            }
+          }}
+          initialName={extractedSupplierName || draft?.supplierName || ''}
+          initialBankDetails={draft?.bankDetails || null}
+        />
       )}
     </div>
   );

@@ -1,6 +1,9 @@
 import Invoice from "../models/Invoice.js";
 import PurchaseOrder from "../models/PurchaseOrder.js";
-import { computeLineItemsTotalPaise } from "../utils/currency.js";
+import {
+    computeLineItemsTotalPaise,
+    computeTotalWithTaxPaise
+} from "../utils/currency.js";
 import { maskAccountNumber } from "../utils/masking.js";
 import { checkBudgetAvailability } from "./budgetService.js";
 
@@ -95,6 +98,9 @@ const aggregateItemsByProduct = (items) => {
  */
 export const matchInvoiceAgainstPO = ({
     invoiceItems,
+    subtotalPaise = null,
+    taxRatePercent = 0,
+    taxAmountPaise = 0,
     computedTotalPaise,
     invoiceSupplierId,
     purchaseOrder
@@ -196,15 +202,49 @@ export const matchInvoiceAgainstPO = ({
         }
     }
 
-    if (computedTotalPaise > purchaseOrder.totalAmountPaise) {
+    const effectiveSubtotalPaise = Number.isSafeInteger(subtotalPaise)
+        ? subtotalPaise
+        : computeLineItemsTotalPaise(invoiceItems);
+    const poSubtotalPaise = Number.isSafeInteger(purchaseOrder.subtotalPaise)
+        ? purchaseOrder.subtotalPaise
+        : computeLineItemsTotalPaise(purchaseOrder.productList);
+    const poHasExplicitTax =
+        (Number(purchaseOrder.taxRatePercent) || 0) > 0 ||
+        (Number(purchaseOrder.taxAmountPaise) || 0) > 0;
+
+    if (effectiveSubtotalPaise > poSubtotalPaise) {
         hasHardMismatch = true;
         discrepancies.push({
             code: "TOTAL_EXCEEDS_PO",
             severity: "critical",
-            message: `Invoice total (${computedTotalPaise} paise) exceeds PO total (${purchaseOrder.totalAmountPaise} paise).`
+            message: `Invoice line-item subtotal (${effectiveSubtotalPaise} paise) exceeds PO subtotal (${poSubtotalPaise} paise).`
         });
-    } else if (computedTotalPaise < purchaseOrder.totalAmountPaise && !hasHardMismatch) {
-        hasPartial = true;
+    } else if (poHasExplicitTax) {
+        if (computedTotalPaise > purchaseOrder.totalAmountPaise + 1) {
+            hasHardMismatch = true;
+            discrepancies.push({
+                code: "TOTAL_EXCEEDS_PO",
+                severity: "critical",
+                message: `Invoice total (${computedTotalPaise} paise) exceeds PO total (${purchaseOrder.totalAmountPaise} paise).`
+            });
+        } else if (
+            effectiveSubtotalPaise < poSubtotalPaise &&
+            !hasHardMismatch
+        ) {
+            hasPartial = true;
+        }
+    } else {
+        // PO was recorded without a tax rate (pre-tax line item rates).
+        // If line items match, allow invoice-level tax without flagging a spurious PO mismatch.
+        if (taxAmountPaise > 0 && !hasHardMismatch && !hasPartial && effectiveSubtotalPaise === poSubtotalPaise) {
+            discrepancies.push({
+                code: "PO_PRETAX_TAX_APPLIED",
+                severity: "info",
+                message: `Line items match pre-tax PO ${purchaseOrder.orderNumber}; invoice applies ${taxRatePercent}% tax (${taxAmountPaise} paise).`
+            });
+        } else if (effectiveSubtotalPaise < poSubtotalPaise && !hasHardMismatch) {
+            hasPartial = true;
+        }
     }
 
     if (hasHardMismatch) {
@@ -314,6 +354,9 @@ export const findAutoMatchingPurchaseOrder = async ({
     shopOwnerId,
     supplierId,
     items,
+    subtotalPaise = null,
+    taxRatePercent = 0,
+    taxAmountPaise = 0,
     computedTotalPaise
 }) => {
     // Exclude POs that already have an active/paid matched invoice to avoid double-linking
@@ -333,6 +376,9 @@ export const findAutoMatchingPurchaseOrder = async ({
     for (const po of candidates) {
         const result = matchInvoiceAgainstPO({
             invoiceItems: items,
+            subtotalPaise,
+            taxRatePercent,
+            taxAmountPaise,
             computedTotalPaise,
             invoiceSupplierId: supplierId,
             purchaseOrder: po
@@ -354,6 +400,8 @@ export const runVerificationEngine = async ({
     purchaseOrder = null,
     autoMatchedPo = false,
     items,
+    taxRatePercent = 0,
+    taxAmountPaise = null,
     claimedTotalPaise = null,
     invoiceNumber,
     fileHash = null,
@@ -364,11 +412,21 @@ export const runVerificationEngine = async ({
     const flags = [];
 
     // 1. Server-side arithmetic recomputation (never trust frontend/LLM totals)
-    const computedTotalPaise = computeLineItemsTotalPaise(items);
+    const {
+        subtotalPaise,
+        taxRatePercent: resolvedTaxRatePercent,
+        taxAmountPaise: resolvedTaxAmountPaise,
+        totalAmountPaise: computedTotalPaise
+    } = computeTotalWithTaxPaise({
+        items,
+        taxRatePercent,
+        taxAmountPaise
+    });
+
     const totalMismatch =
         claimedTotalPaise !== null &&
         claimedTotalPaise !== undefined &&
-        claimedTotalPaise !== computedTotalPaise;
+        Math.abs(claimedTotalPaise - computedTotalPaise) > 1;
 
     if (totalMismatch) {
         flags.push({
@@ -403,6 +461,9 @@ export const runVerificationEngine = async ({
             shopOwnerId,
             supplierId: supplier._id,
             items,
+            subtotalPaise,
+            taxRatePercent: resolvedTaxRatePercent,
+            taxAmountPaise: resolvedTaxAmountPaise,
             computedTotalPaise
         });
         if (candidatePo) {
@@ -418,6 +479,9 @@ export const runVerificationEngine = async ({
 
     const poMatch = matchInvoiceAgainstPO({
         invoiceItems: items,
+        subtotalPaise,
+        taxRatePercent: resolvedTaxRatePercent,
+        taxAmountPaise: resolvedTaxAmountPaise,
         computedTotalPaise,
         invoiceSupplierId: supplier._id,
         purchaseOrder: resolvedPurchaseOrder
@@ -464,6 +528,9 @@ export const runVerificationEngine = async ({
     return {
         isDuplicate: duplicateCheck.isDuplicate,
         duplicateCheck,
+        subtotalPaise,
+        taxRatePercent: resolvedTaxRatePercent,
+        taxAmountPaise: resolvedTaxAmountPaise,
         computedTotalPaise,
         totalMismatch,
         matchStatus: poMatch.matchStatus,

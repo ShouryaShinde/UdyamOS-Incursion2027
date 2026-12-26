@@ -2,7 +2,7 @@ import PurchaseOrder from "../models/PurchaseOrder.js";
 import Supplier from "../models/Supplier.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { computeLineItemsTotalPaise } from "../utils/currency.js";
+import { computeTotalWithTaxPaise } from "../utils/currency.js";
 
 const ALLOWED_PO_TRANSITIONS = {
     pending: new Set(["confirmed", "cancelled"]),
@@ -12,7 +12,7 @@ const ALLOWED_PO_TRANSITIONS = {
     cancelled: new Set([])
 };
 
-const generateNextOrderNumber = async (shopOwnerId) => {
+export const generateNextOrderNumber = async (shopOwnerId) => {
     const istYear = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
         year: "numeric"
@@ -48,6 +48,7 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
         orderNumber,
         supplierId,
         productList,
+        taxRatePercent = 0,
         orderDate,
         expectedDeliveryDate,
         orderStatus = "confirmed"
@@ -72,12 +73,23 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
             ? orderNumber.trim().toUpperCase()
             : await generateNextOrderNumber(shopOwnerId);
 
-    const totalAmountPaise = computeLineItemsTotalPaise(productList);
+    const {
+        subtotalPaise,
+        taxRatePercent: resolvedTaxRatePercent,
+        taxAmountPaise,
+        totalAmountPaise
+    } = computeTotalWithTaxPaise({
+        items: productList,
+        taxRatePercent
+    });
 
     const purchaseOrder = await PurchaseOrder.create({
         orderNumber: resolvedOrderNumber,
         supplierId,
         productList,
+        subtotalPaise,
+        taxRatePercent: resolvedTaxRatePercent,
+        taxAmountPaise,
         totalAmountPaise,
         orderDate: parsedOrderDate,
         expectedDeliveryDate: parsedExpectedDate,

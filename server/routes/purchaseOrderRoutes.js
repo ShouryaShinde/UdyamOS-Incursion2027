@@ -29,6 +29,7 @@ const createPOSchema = z.object({
     orderNumber: z.string().trim().min(1).optional(),
     supplierId: objectIdSchema,
     productList: z.array(lineItemSchema).min(1, "At least one order item is required"),
+    taxRatePercent: z.number().finite().min(0).max(100).optional(),
     orderDate: z.string().datetime({ offset: true }).or(z.string().date()).optional(),
     expectedDeliveryDate: z.string().datetime({ offset: true }).or(z.string().date()).optional(),
     orderStatus: poStatusEnum.optional()

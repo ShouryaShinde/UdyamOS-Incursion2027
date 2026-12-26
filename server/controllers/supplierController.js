@@ -1,3 +1,6 @@
+import Invoice from "../models/Invoice.js";
+import Payment from "../models/Payment.js";
+import PurchaseOrder from "../models/PurchaseOrder.js";
 import Supplier from "../models/Supplier.js";
 import { recordAuditLog } from "../services/auditService.js";
 import { AppError } from "../utils/AppError.js";
@@ -102,18 +105,35 @@ export const getSupplierById = asyncHandler(async (req, res) => {
 });
 
 export const updateSupplier = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
     const allowedFields = ["name", "email", "phone", "address", "gstin", "isActive"];
     const updates = {};
 
     for (const field of allowedFields) {
         if (req.body[field] !== undefined) {
-            updates[field] = req.body[field];
+            if ((field === "phone" || field === "gstin") && req.body[field] === "") {
+                updates[field] = undefined;
+            } else {
+                updates[field] = req.body[field];
+            }
         }
     }
 
+    const unsetFields = {};
+    for (const field of ["phone", "gstin"]) {
+        if (field in updates && (updates[field] === undefined || updates[field] === null)) {
+            delete updates[field];
+            unsetFields[field] = "";
+        }
+    }
+
+    const mongoUpdate = {};
+    if (Object.keys(updates).length > 0) mongoUpdate.$set = updates;
+    if (Object.keys(unsetFields).length > 0) mongoUpdate.$unset = unsetFields;
+
     const supplier = await Supplier.findOneAndUpdate(
-        { _id: req.params.id, userId: req.user._id },
-        { $set: updates },
+        { _id: req.params.id, userId: shopOwnerId },
+        Object.keys(mongoUpdate).length > 0 ? mongoUpdate : { $set: {} },
         { new: true, runValidators: true }
     );
 
@@ -121,9 +141,66 @@ export const updateSupplier = asyncHandler(async (req, res) => {
         throw new AppError(404, "Supplier not found");
     }
 
+    await recordAuditLog({
+        shopOwnerId,
+        actorType: "user",
+        actorId: shopOwnerId,
+        action: "SUPPLIER_UPDATED",
+        entityType: "Supplier",
+        entityId: supplier._id,
+        description: `Updated details for supplier '${supplier.name}'.`,
+        metadata: { updatedFields: Object.keys(updates).concat(Object.keys(unsetFields)) },
+        severity: "info"
+    });
+
     res.status(200).json({
         success: true,
         supplier: sanitizeSupplier(supplier)
+    });
+});
+
+export const deleteSupplier = asyncHandler(async (req, res) => {
+    const shopOwnerId = req.user._id;
+    const supplier = await Supplier.findOne({
+        _id: req.params.id,
+        userId: shopOwnerId
+    });
+
+    if (!supplier) {
+        throw new AppError(404, "Supplier not found");
+    }
+
+    const [hasInvoices, hasOrders, hasPayments] = await Promise.all([
+        Invoice.exists({ shopOwnerId, supplierId: supplier._id }),
+        PurchaseOrder.exists({ shopOwnerId, supplierId: supplier._id }),
+        Payment.exists({ shopOwnerId, supplierId: supplier._id })
+    ]);
+
+    if (hasInvoices || hasOrders || hasPayments) {
+        throw new AppError(
+            409,
+            `Cannot delete supplier '${supplier.name}' because it is linked to existing invoices, purchase orders, or payments. Edit the supplier and mark it inactive instead.`
+        );
+    }
+
+    await Supplier.deleteOne({ _id: supplier._id, userId: shopOwnerId });
+
+    await recordAuditLog({
+        shopOwnerId,
+        actorType: "user",
+        actorId: shopOwnerId,
+        action: "SUPPLIER_DELETED",
+        entityType: "Supplier",
+        entityId: supplier._id,
+        description: `Deleted supplier '${supplier.name}'.`,
+        metadata: { supplierName: supplier.name, email: supplier.email },
+        severity: "warning"
+    });
+
+    res.status(200).json({
+        success: true,
+        deleted: true,
+        id: supplier._id
     });
 });
 
