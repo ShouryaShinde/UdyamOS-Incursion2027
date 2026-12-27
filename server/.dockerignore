@@ -1,0 +1,17 @@
+
+node_modules
+.env
+.env.*
+!.env-example
+
+.git
+.gitignore
+
+uploads
+ocr-engine
+venv
+__pycache__
+*.pyc
+
+npm-debug.log
+coverage
