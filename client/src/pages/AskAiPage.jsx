@@ -11,29 +11,26 @@ import Pill from '../components/ui/Pill';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import { useAppData } from '../context/AppDataContext';
-
-const QUICK_PROMPTS = [
-  'Which products are low?',
-  'How were sales this week?',
-  'Any bills needing a check?',
-  'What is my budget left?',
-];
+import { getSpeechLang } from '../i18n/translations';
 
 export default function AskAiPage() {
   const navigate = useNavigate();
-  const { ask, showToast } = useAppData();
+  const { ask, showToast, lang, tr } = useAppData();
 
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hello! Ask me about your sales, low stock, or bills.',
+      isWelcome: true,
+      text: '',
       highlight: null,
     },
   ]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef(null);
+
+  const quickPrompts = tr('askAi.quickPrompts');
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -65,7 +62,7 @@ export default function AskAiPage() {
         {
           id: `e-${Date.now()}`,
           role: 'assistant',
-          text: 'Something went wrong. Please try again.',
+          text: tr('askAi.errorReply'),
           highlight: null,
         },
       ]);
@@ -77,18 +74,18 @@ export default function AskAiPage() {
   const handleVoice = () => {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-      showToast('Voice input is not supported in this browser.', 'error');
+      showToast(tr('askAi.voiceNotSupported'), 'error');
       return;
     }
     const recognition = new SpeechRec();
-    recognition.lang = 'en-IN';
+    recognition.lang = getSpeechLang(lang);
     recognition.interimResults = false;
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript;
       if (transcript) sendQuestion(transcript);
     };
     recognition.onerror = () => {
-      showToast('Could not hear that. Please try again.', 'error');
+      showToast(tr('askAi.voiceError'), 'error');
     };
     recognition.start();
   };
@@ -96,12 +93,12 @@ export default function AskAiPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Pill>Ask AI</Pill>
+        <Pill>{tr('askAi.pill')}</Pill>
         <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
-          Ask anything about your shop
+          {tr('askAi.title')}
         </h1>
         <p className="mt-1 text-sm text-muted sm:text-base">
-          Simple answers from your own sales, stock, and invoice records.
+          {tr('askAi.subtitle')}
         </p>
       </div>
 
@@ -115,7 +112,7 @@ export default function AskAiPage() {
                 </span>
                 <div>
                   <p className="text-base font-black leading-none">UdyamOS</p>
-                  <p className="mt-0.5 text-[11px] font-bold opacity-80">Shop assistant</p>
+                  <p className="mt-0.5 text-[11px] font-bold opacity-80">{tr('askAi.assistantSub')}</p>
                 </div>
               </div>
               <Button
@@ -124,7 +121,7 @@ export default function AskAiPage() {
                 onClick={() => navigate('/')}
               >
                 <Camera className="h-3.5 w-3.5" strokeWidth={2.2} />
-                Scan bill
+                {tr('askAi.scanBill')}
               </Button>
             </div>
 
@@ -143,7 +140,7 @@ export default function AskAiPage() {
                         : 'rounded-tl-sm border border-border bg-card text-ink'
                     }`}
                   >
-                    {msg.text}
+                    {msg.isWelcome ? tr('askAi.welcome') : msg.text}
                   </div>
                   {msg.highlight && (
                     <div className="max-w-[80%] rounded-xl bg-brand-yellow-soft px-3.5 py-2 text-xs font-bold text-ink">
@@ -156,7 +153,7 @@ export default function AskAiPage() {
               {isSending && (
                 <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3 text-sm text-muted w-fit">
                   <Loader2 className="h-4 w-4 animate-spin text-ink" />
-                  Checking your records...
+                  {tr('askAi.checking')}
                 </div>
               )}
               <div ref={bottomRef} />
@@ -173,8 +170,8 @@ export default function AskAiPage() {
                 type="button"
                 onClick={handleVoice}
                 className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-brand-yellow hover:text-brand-black"
-                aria-label="Speak question"
-                title="Speak question"
+                aria-label={tr('askAi.speakQuestion')}
+                title={tr('askAi.speakQuestion')}
               >
                 <Mic className="h-4 w-4" strokeWidth={2.2} />
               </button>
@@ -183,7 +180,7 @@ export default function AskAiPage() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about sales, low stock, or bills..."
+                placeholder={tr('askAi.inputPlaceholder')}
                 className="min-h-[44px] flex-1 rounded-xl border border-border bg-surface px-4 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
               />
 
@@ -191,7 +188,7 @@ export default function AskAiPage() {
                 type="submit"
                 disabled={!input.trim() || isSending}
                 className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-yellow text-brand-black transition-colors hover:bg-[#F2BC0A] disabled:cursor-not-allowed disabled:opacity-45"
-                aria-label="Send message"
+                aria-label={tr('askAi.sendAria')}
               >
                 <Send className="h-4 w-4" strokeWidth={2.2} />
               </button>
@@ -201,12 +198,12 @@ export default function AskAiPage() {
 
         <div className="space-y-4 lg:col-span-5">
           <Card className="p-5">
-            <h2 className="text-lg font-black text-ink">Quick questions</h2>
+            <h2 className="text-lg font-black text-ink">{tr('askAi.quickTitle')}</h2>
             <p className="mt-1 text-xs text-muted">
-              Tap any question to get an instant answer from your live data.
+              {tr('askAi.quickSub')}
             </p>
             <div className="mt-4 flex flex-col gap-2">
-              {QUICK_PROMPTS.map((prompt) => (
+              {quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -221,7 +218,7 @@ export default function AskAiPage() {
 
           <Card variant="yellow" className="p-5">
             <p className="text-xl font-black leading-snug text-ink">
-              &ldquo;Don&apos;t make business owners learn software. Make software understand business owners.&rdquo;
+              {tr('askAi.quote')}
             </p>
           </Card>
         </div>

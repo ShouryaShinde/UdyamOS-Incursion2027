@@ -13,22 +13,22 @@ import {
 } from 'lucide-react';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
+import LanguageSwitcher from './LanguageSwitcher';
 import OwnerProfileModal from './OwnerProfileModal';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
-import { LANGUAGES } from '../i18n/translations';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Upload Invoice', icon: Camera, end: true },
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/stock', label: 'Stock', icon: Package },
-  { to: '/ask-ai', label: 'Ask AI', icon: MessageSquare },
-  { to: '/invoices', label: 'Invoices', icon: FileText },
+  { to: '/', labelKey: 'nav.uploadInvoice', shortKey: 'nav.uploadShort', icon: Camera, end: true },
+  { to: '/dashboard', labelKey: 'nav.dashboard', shortKey: 'nav.dashboard', icon: LayoutDashboard },
+  { to: '/stock', labelKey: 'nav.stock', shortKey: 'nav.stock', icon: Package },
+  { to: '/ask-ai', labelKey: 'nav.askAi', shortKey: 'nav.askAi', icon: MessageSquare },
+  { to: '/invoices', labelKey: 'nav.invoices', shortKey: 'nav.invoices', icon: FileText },
 ];
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
-  const { pendingInvoices, lowStockItems, lang, setLang, toast } = useAppData();
+  const { pendingInvoices, lowStockItems, tr, toast } = useAppData();
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -45,11 +45,11 @@ export default function Layout({ children }) {
             <Logo />
           </NavLink>
           <p className="mt-1.5 text-xs font-bold text-muted">
-            Your Business, Simplified.
+            {tr('brand.tagline')}
           </p>
         </div>
 
-        <nav className="flex-1 space-y-1.5 p-3" aria-label="Main menu">
+        <nav className="flex-1 space-y-1.5 p-3" aria-label={tr('nav.mainMenu')}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const badge =
@@ -81,7 +81,7 @@ export default function Layout({ children }) {
                       >
                         <Icon className="h-4 w-4" strokeWidth={2} />
                       </span>
-                      {item.label}
+                      {tr(item.labelKey)}
                     </span>
                     {badge > 0 && (
                       <span
@@ -109,7 +109,7 @@ export default function Layout({ children }) {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-sm font-bold text-ink">
-                {user?.shopname || user?.businessName || user?.name || 'Shop Owner'}
+                {user?.shopname || user?.businessName || user?.name || tr('nav.shopOwner')}
               </p>
               <UserCog className="h-4 w-4 shrink-0 text-muted" />
             </div>
@@ -118,8 +118,8 @@ export default function Layout({ children }) {
             </p>
             <p className="mt-1 text-[11px] font-bold text-ink underline decoration-brand-yellow decoration-2 underline-offset-2">
               {user?.payerBankDetails?.bankName
-                ? `${user.payerBankDetails.bankName} · Edit details`
-                : 'Add shop bank details'}
+                ? `${user.payerBankDetails.bankName} · ${tr('nav.editDetails')}`
+                : tr('nav.addShopBank')}
             </p>
           </button>
           <button
@@ -128,14 +128,14 @@ export default function Layout({ children }) {
             className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink transition-colors hover:bg-emphasis hover:text-white"
           >
             <LogOut className="h-4 w-4" strokeWidth={2} />
-            Log out
+            {tr('nav.logout')}
           </button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-surface px-3 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <NavLink to="/" className="lg:hidden">
               <Logo compact />
             </NavLink>
@@ -144,48 +144,26 @@ export default function Layout({ children }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <LanguageSwitcher />
             <ThemeToggle />
-            <div
-              className="hidden items-center rounded-xl border border-border bg-card p-0.5 sm:inline-flex"
-              role="group"
-              aria-label="Language"
-            >
-              {LANGUAGES.map((item) => {
-                const active = lang === item.code;
-                return (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => setLang(item.code)}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                      active
-                        ? 'bg-emphasis text-white'
-                        : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
 
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink hover:bg-card"
-              title="Shop Profile & Payer Bank Details"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-2.5 text-xs font-bold text-ink hover:bg-card sm:px-3"
+              title={tr('nav.shopProfileTitle')}
             >
               <UserCog className="h-4 w-4" strokeWidth={2} />
-              <span className="hidden sm:inline">Shop Bank</span>
+              <span className="hidden sm:inline">{tr('nav.shopBank')}</span>
             </button>
 
             <button
               type="button"
               onClick={handleLogout}
               className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-card lg:hidden"
-              aria-label="Log out"
-              title="Log out"
+              aria-label={tr('nav.logout')}
+              title={tr('nav.logout')}
             >
               <LogOut className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -199,7 +177,7 @@ export default function Layout({ children }) {
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-border bg-surface px-1 py-1.5 lg:hidden"
-        aria-label="Mobile navigation"
+        aria-label={tr('nav.mobileNav')}
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -216,7 +194,7 @@ export default function Layout({ children }) {
             >
               <Icon className="h-5 w-5" strokeWidth={2} />
               <span className="truncate max-w-full">
-                {item.label === 'Upload Invoice' ? 'Upload' : item.label}
+                {tr(item.shortKey)}
               </span>
             </NavLink>
           );

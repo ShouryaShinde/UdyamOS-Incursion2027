@@ -4,15 +4,18 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import Logo from '../components/Logo';
 import ThemeToggle from '../components/ThemeToggle';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Pill from '../components/ui/Pill';
 import { ShopkeeperHeroSvg } from '../components/ui/ShopIllustrations';
 import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
 
 export default function LoginPage() {
   const { isAuthenticated, login } = useAuth();
+  const { tr } = useAppData();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/';
@@ -36,13 +39,13 @@ export default function LoginPage() {
     const isMobile = /^(91)?[6-9]\d{9}$/.test(digitsOnly);
 
     if (!trimmed) {
-      errors.email = 'Please enter your email or mobile number.';
+      errors.email = tr('login.errEmptyEmail');
     } else if (!isEmail && !isMobile) {
-      errors.email = 'Enter a valid email address or 10-digit mobile number.';
+      errors.email = tr('login.errInvalidEmail');
     }
 
     if (!password) {
-      errors.password = 'Please enter your password.';
+      errors.password = tr('login.errEmptyPassword');
     }
 
     return { errors, isEmail, trimmed };
@@ -72,9 +75,9 @@ export default function LoginPage() {
         });
       }
       if (err?.status === 401) {
-        setFormError('Email/mobile or password is incorrect');
+        setFormError(tr('login.errWrongCredentials'));
       } else if (!err?.fieldErrors || Object.keys(err.fieldErrors).length === 0) {
-        setFormError(err?.message || 'Something went wrong. Please try again.');
+        setFormError(err?.message || tr('common.genericError'));
       }
     } finally {
       setIsSubmitting(false);
@@ -87,10 +90,13 @@ export default function LoginPage() {
         <div className="flex flex-col items-start">
           <div className="flex w-full items-start justify-between gap-3 lg:max-w-md">
             <Logo showTagline />
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <LanguageSwitcher />
+              <ThemeToggle />
+            </div>
           </div>
           <p className="mt-4 text-base text-muted sm:text-lg">
-            AI that understands business owners.
+            {tr('brand.heroSub')}
           </p>
 
           <div className="mt-8 w-full max-w-md">
@@ -99,21 +105,21 @@ export default function LoginPage() {
 
           <div className="mt-6 hidden max-w-md rounded-2xl bg-emphasis px-5 py-4 text-white lg:block">
             <p className="text-sm font-bold leading-snug">
-              AI reads.{' '}
-              <span className="text-brand-yellow">The backend decides.</span>{' '}
-              You confirm.
+              {tr('brand.pillLinePre')}{' '}
+              <span className="text-brand-yellow">{tr('brand.pillLineHighlight')}</span>{' '}
+              {tr('brand.pillLinePost')}
             </p>
           </div>
         </div>
 
         <div className="mx-auto w-full max-w-md">
           <Card className="p-6 sm:p-8">
-            <Pill>Shop Login</Pill>
+            <Pill>{tr('login.pill')}</Pill>
             <h1 className="mt-4 text-3xl font-black tracking-[-0.02em] text-ink">
-              Welcome back
+              {tr('login.title')}
             </h1>
             <p className="mt-1.5 text-sm text-muted">
-              Sign in to manage your invoices, stock, and sales.
+              {tr('login.subtitle')}
             </p>
 
             {formError && (
@@ -130,8 +136,8 @@ export default function LoginPage() {
                 id="login-email"
                 type="text"
                 autoComplete="username"
-                label="Email or mobile number"
-                placeholder="Enter email or 10-digit mobile number"
+                label={tr('login.emailOrMobile')}
+                placeholder={tr('login.emailPlaceholder')}
                 value={emailOrPhone}
                 onChange={(e) => {
                   setEmailOrPhone(e.target.value);
@@ -147,8 +153,8 @@ export default function LoginPage() {
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
-                label="Password"
-                placeholder="Enter your password"
+                label={tr('login.password')}
+                placeholder={tr('login.passwordPlaceholder')}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -163,7 +169,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-card hover:text-ink"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? tr('login.hidePassword') : tr('login.showPassword')}
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" strokeWidth={2} />
@@ -182,25 +188,25 @@ export default function LoginPage() {
                   className="w-full"
                   disabled={isSubmitting}
                 >
-                  {isSubmitting ? 'Signing in...' : 'Login'}
+                  {isSubmitting ? tr('login.submitting') : tr('login.submit')}
                   <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
                 </Button>
               </div>
             </form>
 
             <p className="mt-6 text-center text-sm text-muted">
-              New here?{' '}
+              {tr('login.newHere')}{' '}
               <Link
                 to="/signup"
                 className="font-bold text-ink underline decoration-brand-yellow decoration-2 underline-offset-4 hover:opacity-80"
               >
-                Create an account
+                {tr('login.createAccount')}
               </Link>
             </p>
           </Card>
 
           <p className="mt-4 text-center text-xs text-muted">
-            Simple, safe invoicing and stock tracking for your shop.
+            {tr('login.footer')}
           </p>
         </div>
       </div>

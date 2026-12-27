@@ -17,8 +17,8 @@
   --color-scroll: #d4d4cf;
   --color-scroll-hover: #a8a8a2;
 
-  --font-sans: "Lato", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
-  --font-display: "Lato", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-sans: "Lato", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
+  --font-display: "Lato", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
 }
 
 :root[data-theme="dark"] {

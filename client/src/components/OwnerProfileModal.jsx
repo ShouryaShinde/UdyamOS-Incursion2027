@@ -28,7 +28,7 @@ function buildInitialState(user) {
 
 export default function OwnerProfileModal({ onClose }) {
   const { user, updateProfile } = useAuth();
-  const { showToast } = useAppData();
+  const { showToast, tr } = useAppData();
 
   const [form, setForm] = useState(() => buildInitialState(user));
   const [errorMsg, setErrorMsg] = useState('');
@@ -39,7 +39,7 @@ export default function OwnerProfileModal({ onClose }) {
     setErrorMsg('');
 
     if (!form.name.trim() || !form.shopname.trim()) {
-      setErrorMsg('Owner name and shop name are required.');
+      setErrorMsg(tr('profile.errRequired'));
       return;
     }
 
@@ -64,36 +64,36 @@ export default function OwnerProfileModal({ onClose }) {
         businessAddress: cleanAddress,
         payerBankDetails: cleanPayerBank,
       });
-      showToast('Shop profile and bank details updated.');
+      showToast(tr('profile.successToast'));
       onClose();
     } catch (err) {
-      setErrorMsg(err?.message || 'Could not update profile.');
+      setErrorMsg(err?.message || tr('profile.errUpdate'));
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/45 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-black/45 p-4">
       <div
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E4E4DF] bg-white"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-surface"
         role="dialog"
         aria-modal="true"
       >
-        <div className="flex items-center justify-between border-b border-[#E4E4DF] bg-[#FFC914] px-5 py-4 text-[#111111]">
+        <div className="flex items-center justify-between border-b border-border bg-brand-yellow px-5 py-4 text-brand-black">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]">
-              Shop Owner Profile
+              {tr('profile.eyebrow')}
             </p>
-            <h2 className="text-lg font-black text-[#111111]">
-              Business &amp; Payer Bank Details
+            <h2 className="text-lg font-black text-brand-black">
+              {tr('profile.title')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#111111] text-white"
-            aria-label="Close"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-emphasis text-white"
+            aria-label={tr('common.close')}
           >
             <X className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -101,26 +101,26 @@ export default function OwnerProfileModal({ onClose }) {
 
         <form onSubmit={handleSubmit} className="space-y-5 p-5">
           {errorMsg && (
-            <div className="rounded-xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]">
+            <div className="rounded-xl border border-ink bg-brand-yellow-soft px-4 py-3 text-sm font-bold text-ink">
               {errorMsg}
             </div>
           )}
 
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#666666]">
-              <Building2 className="h-4 w-4 text-[#111111]" />
-              Shop Owner Details
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-muted">
+              <Building2 className="h-4 w-4 text-ink" />
+              {tr('profile.ownerSection')}
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 id="profile-name"
-                label="Owner name *"
+                label={tr('profile.ownerName')}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
               <Input
                 id="profile-shopname"
-                label="Shop / business name *"
+                label={tr('profile.shopName')}
                 value={form.shopname}
                 onChange={(e) => setForm({ ...form, shopname: e.target.value })}
               />
@@ -128,14 +128,14 @@ export default function OwnerProfileModal({ onClose }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 id="profile-phone"
-                label="Mobile number"
-                placeholder="10-digit mobile"
+                label={tr('profile.phone')}
+                placeholder={tr('profile.phonePlaceholder')}
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
               <Input
                 id="profile-city"
-                label="City"
+                label={tr('profile.city')}
                 value={form.businessAddress.city}
                 onChange={(e) =>
                   setForm({
@@ -148,7 +148,7 @@ export default function OwnerProfileModal({ onClose }) {
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 id="profile-street"
-                label="Street"
+                label={tr('profile.street')}
                 value={form.businessAddress.street}
                 onChange={(e) =>
                   setForm({
@@ -159,7 +159,7 @@ export default function OwnerProfileModal({ onClose }) {
               />
               <Input
                 id="profile-state"
-                label="State"
+                label={tr('profile.state')}
                 value={form.businessAddress.state}
                 onChange={(e) =>
                   setForm({
@@ -170,7 +170,7 @@ export default function OwnerProfileModal({ onClose }) {
               />
               <Input
                 id="profile-pincode"
-                label="Pincode"
+                label={tr('profile.pincode')}
                 maxLength={6}
                 value={form.businessAddress.pincode}
                 onChange={(e) =>
@@ -183,18 +183,18 @@ export default function OwnerProfileModal({ onClose }) {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-[#E4E4DF] bg-[#F5F6F1] p-4">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#111111]">
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-ink">
               <Landmark className="h-4 w-4" />
-              Shop Owner Bank Details (Demo Payment Slip Sender)
+              {tr('profile.bankSection')}
             </div>
-            <p className="text-xs text-[#666666]">
-              Stored in MongoDB and shown as the sender account on generated payment slips (payments execute in Mock Payment Mode).
+            <p className="text-xs text-muted">
+              {tr('profile.bankNote')}
             </p>
             <Input
               id="profile-payer-holder"
-              label="Account holder name"
-              placeholder="e.g. Aarav Sharma / Sharma Kirana"
+              label={tr('profile.holderName')}
+              placeholder={tr('profile.holderPlaceholder')}
               value={form.payerBankDetails.accountHolderName}
               onChange={(e) =>
                 setForm({
@@ -209,8 +209,8 @@ export default function OwnerProfileModal({ onClose }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 id="profile-payer-bank"
-                label="Bank name"
-                placeholder="e.g. Mock Business Bank"
+                label={tr('profile.bankName')}
+                placeholder={tr('profile.bankPlaceholder')}
                 value={form.payerBankDetails.bankName}
                 onChange={(e) =>
                   setForm({
@@ -221,8 +221,8 @@ export default function OwnerProfileModal({ onClose }) {
               />
               <Input
                 id="profile-payer-ifsc"
-                label="IFSC code"
-                placeholder="MOCK0009999"
+                label={tr('profile.ifscCode')}
+                placeholder={tr('profile.ifscPlaceholder')}
                 value={form.payerBankDetails.ifscCode}
                 onChange={(e) =>
                   setForm({
@@ -235,8 +235,8 @@ export default function OwnerProfileModal({ onClose }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 id="profile-payer-account"
-                label="Account number (enter new to change)"
-                placeholder="Dummy account number"
+                label={tr('profile.accountNumber')}
+                placeholder={tr('profile.accountPlaceholder')}
                 value={form.payerBankDetails.accountNumber}
                 onChange={(e) =>
                   setForm({
@@ -250,8 +250,8 @@ export default function OwnerProfileModal({ onClose }) {
               />
               <Input
                 id="profile-payer-upi"
-                label="UPI ID (optional)"
-                placeholder="shop@mockupi"
+                label={tr('profile.upiId')}
+                placeholder={tr('profile.upiPlaceholder')}
                 value={form.payerBankDetails.upiId}
                 onChange={(e) =>
                   setForm({
@@ -265,10 +265,10 @@ export default function OwnerProfileModal({ onClose }) {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={onClose}>
-              Cancel
+              {tr('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={isSaving}>
-              {isSaving ? 'Saving...' : 'Save profile'}
+              {isSaving ? tr('common.saving') : tr('profile.saveProfile')}
             </Button>
           </div>
         </form>

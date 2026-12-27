@@ -37,14 +37,14 @@ import {
   maskAccount,
 } from '../utils/format';
 
-function StatusBadge({ decision, paymentStatus }) {
-  if (decision === 'PAID') return <Pill variant="green" size="sm">Paid</Pill>;
-  if (decision === 'APPROVED') return <Pill variant="yellow" size="sm">Approved</Pill>;
-  if (decision === 'PROCESSING') return <Pill variant="blue" size="sm">Processing</Pill>;
-  if (decision === 'HELD') return <Pill variant="softYellow" size="sm">Needs check</Pill>;
+function StatusBadge({ decision, paymentStatus, tr }) {
+  if (decision === 'PAID') return <Pill variant="green" size="sm">{tr('status.paid')}</Pill>;
+  if (decision === 'APPROVED') return <Pill variant="yellow" size="sm">{tr('status.approved')}</Pill>;
+  if (decision === 'PROCESSING') return <Pill variant="blue" size="sm">{tr('status.processing')}</Pill>;
+  if (decision === 'HELD') return <Pill variant="softYellow" size="sm">{tr('status.needsCheck')}</Pill>;
   return (
     <Pill variant="red" size="sm">
-      {paymentStatus === 'failed' ? 'Failed' : 'Rejected'}
+      {paymentStatus === 'failed' ? tr('status.failed') : tr('status.rejected')}
     </Pill>
   );
 }
@@ -111,6 +111,7 @@ export default function InvoicesPage() {
     suppliers,
     purchaseOrders,
     lang,
+    tr,
     isLoading,
     error,
     refreshAll,
@@ -232,7 +233,7 @@ export default function InvoicesPage() {
     [purchaseOrders, completedOrBilledPoIds]
   );
 
-  if (isLoading) return <LoadingState label="Loading your invoices..." />;
+  if (isLoading) return <LoadingState label={tr('invoices.loading')} />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
   const inputLimit = budgetDraft ?? (budget ? String(budget.limit) : '');
@@ -272,11 +273,11 @@ export default function InvoicesPage() {
       .filter((it) => it.productName && it.quantity > 0 && Number.isFinite(it.unitPrice));
 
     if (!invForm.supplierId || cleanItems.length === 0) {
-      setInvFormError('Supplier and at least one valid line item are required.');
+      setInvFormError(tr('invoices.errRequired'));
       return;
     }
     if (invForm.dueDate < invForm.invoiceDate) {
-      setInvFormError('Due date cannot be earlier than invoice date.');
+      setInvFormError(tr('invoices.errDueDate'));
       return;
     }
 
@@ -312,7 +313,7 @@ export default function InvoicesPage() {
       setInvForm(EMPTY_INVOICE_FORM());
       setShowCreateInvoice(false);
     } catch (err) {
-      setInvFormError(err?.message || 'Could not submit invoice.');
+      setInvFormError(err?.message || tr('invoices.errCreateFailed'));
     } finally {
       setIsSubmittingInvoice(false);
     }
@@ -403,12 +404,12 @@ export default function InvoicesPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <Pill>Invoices &amp; Payments</Pill>
+          <Pill>{tr('invoices.pill')}</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
-            Invoices &amp; approvals
+            {tr('invoices.title')}
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Submit invoices with dummy payee details, verify against POs, confirm mock payments, and email slips.
+            {tr('invoices.subtitle')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -420,11 +421,11 @@ export default function InvoicesPage() {
             }}
           >
             <Plus className="h-4 w-4" strokeWidth={2.2} />
-            New Invoice
+            {tr('invoices.newInvoice')}
           </Button>
           <Button variant="secondary" onClick={() => navigate('/upload')}>
             <Camera className="h-4 w-4" strokeWidth={2.2} />
-            Upload Bill
+            {tr('invoices.uploadBill')}
           </Button>
           <Button
             variant="outline"
@@ -434,7 +435,7 @@ export default function InvoicesPage() {
             }}
           >
             <Building2 className="h-4 w-4" strokeWidth={2} />
-            Suppliers &amp; Orders
+            {tr('invoices.suppliersAndOrders')}
           </Button>
         </div>
       </div>
@@ -443,25 +444,25 @@ export default function InvoicesPage() {
         <Card className="p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-black text-[#111111]">
-                Create Invoice &amp; Run Verification Checks
+              <h2 className="text-xl font-black text-ink">
+                {tr('invoices.createTitle')}
               </h2>
-              <p className="text-xs text-[#666666]">
-                Tests duplicate detection, PO line-item matching, supplier bank verification, and budget reservation.
+              <p className="text-xs text-muted">
+                {tr('invoices.createSub')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowCreateInvoice(false)}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white"
-              aria-label="Close invoice form"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink"
+              aria-label={tr('invoices.closeFormAria')}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {invFormError && (
-            <div className="mt-4 rounded-xl border border-[#111111] bg-[#FFF4C2] px-4 py-3 text-sm font-bold text-[#111111]">
+            <div className="mt-4 rounded-xl border border-ink bg-brand-yellow-soft px-4 py-3 text-sm font-bold text-ink">
               {invFormError}
             </div>
           )}
@@ -469,20 +470,20 @@ export default function InvoicesPage() {
           <form onSubmit={handleCreateInvoiceSubmit} className="mt-5 space-y-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Invoice Number (auto-generated if blank)
+                <label className="mb-1 block text-xs font-bold text-muted">
+                  {tr('invoices.invNumLabel')}
                 </label>
                 <input
-                  placeholder="Auto-generated (e.g. INV-2026-001)"
+                  placeholder={tr('invoices.invNumPlaceholder')}
                   value={invForm.invoiceNumber}
                   onChange={(e) => setInvForm({ ...invForm, invoiceNumber: e.target.value })}
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-muted">
-                    Supplier *
+                    {tr('invoices.supplierLabel')}
                   </label>
                   <button
                     type="button"
@@ -490,7 +491,7 @@ export default function InvoicesPage() {
                     className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-ink underline decoration-brand-yellow decoration-2 underline-offset-2"
                   >
                     <Plus className="h-3 w-3" strokeWidth={2.5} />
-                    Add new
+                    {tr('invoices.addNew')}
                   </button>
                 </div>
                 <select
@@ -505,17 +506,17 @@ export default function InvoicesPage() {
                   }
                   className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                 >
-                  <option value="">Select supplier</option>
+                  <option value="">{tr('invoices.selectSupplier')}</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.isVerified ? 'Verified' : 'Unverified'})
+                      {s.name} ({s.isVerified ? tr('common.verified') : tr('common.unverified')})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-bold text-muted">
-                  Purchase Order (auto-matches if left blank)
+                  {tr('invoices.poLabel')}
                 </label>
                 <select
                   value={invForm.acceptPurchaseOnTheGo ? '' : invForm.purchaseOrderId}
@@ -525,8 +526,8 @@ export default function InvoicesPage() {
                 >
                   <option value="">
                     {invForm.acceptPurchaseOnTheGo
-                      ? 'Auto-creating confirmed PO on the go'
-                      : 'Auto-match open PO (or No PO)'}
+                      ? tr('invoices.poAutoCreating')
+                      : tr('invoices.poAutoMatch')}
                   </option>
                   {supplierPos.map((po) => {
                     const itemSummary = (po.items || [])
@@ -537,8 +538,8 @@ export default function InvoicesPage() {
                     return (
                       <option key={po.id} value={po.id}>
                         {po.poNumber} · {formatINR(po.totalAmount)}
-                        {itemSummary ? ` · ${itemSummary}${moreCount ? ` +${moreCount} more` : ''}` : ''}
-                        {po.date ? ` · ${formatShortDate(po.date)}` : ''}
+                        {itemSummary ? ` · ${itemSummary}${moreCount ? ` +${moreCount}` : ''}` : ''}
+                        {po.date ? ` · ${formatShortDate(po.date, lang)}` : ''}
                       </option>
                     );
                   })}
@@ -561,20 +562,23 @@ export default function InvoicesPage() {
                   }
                   className="h-4 w-4 accent-[#111111]"
                 />
-                Accept purchase on the go (auto-create confirmed PO from this invoice — no manual PO needed)
+                {tr('invoices.acceptOnTheGo')}
               </label>
             </div>
 
             {selectedPo && (
-              <div className="rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5 text-xs">
+              <div className="rounded-xl border border-border bg-card p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-black text-[#111111]">
-                      Selected PO: {selectedPo.poNumber} ({selectedPo.supplierName})
+                    <p className="font-black text-ink">
+                      {tr('invoices.selectedPo', { number: selectedPo.poNumber, supplier: selectedPo.supplierName })}
                     </p>
-                    <p className="text-[#666666]">
-                      Status: {selectedPo.orderStatus} · Ordered {formatShortDate(selectedPo.date)} · Total{' '}
-                      <span className="font-bold text-[#111111]">{formatINR(selectedPo.totalAmount)}</span>
+                    <p className="text-muted">
+                      {tr('invoices.poMeta', {
+                        status: tr(`status.${selectedPo.orderStatus}`) || selectedPo.orderStatus,
+                        date: formatShortDate(selectedPo.date, lang),
+                      })}{' '}
+                      <span className="font-bold text-ink">{formatINR(selectedPo.totalAmount)}</span>
                     </p>
                   </div>
                   <Button
@@ -593,17 +597,17 @@ export default function InvoicesPage() {
                       }))
                     }
                   >
-                    Fill items from PO
+                    {tr('invoices.fillFromPo')}
                   </Button>
                 </div>
                 {Array.isArray(selectedPo.items) && selectedPo.items.length > 0 && (
-                  <div className="mt-2.5 space-y-1 rounded-lg border border-[#E4E4DF] bg-white p-2.5">
+                  <div className="mt-2.5 space-y-1 rounded-lg border border-border bg-surface p-2.5">
                     {selectedPo.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between gap-2">
-                        <span className="font-bold text-[#111111]">
+                        <span className="font-bold text-ink">
                           {it.name} ({it.qty} × {formatINR(it.unitPrice)})
                         </span>
-                        <span className="font-black text-[#111111] tabular-nums">
+                        <span className="font-black text-ink tabular-nums">
                           {formatINR(it.total)}
                         </span>
                       </div>
@@ -615,32 +619,32 @@ export default function InvoicesPage() {
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Invoice Date *
+                <label className="mb-1 block text-xs font-bold text-muted">
+                  {tr('invoices.invDateLabel')}
                 </label>
                 <input
                   required
                   type="date"
                   value={invForm.invoiceDate}
                   onChange={(e) => setInvForm({ ...invForm, invoiceDate: e.target.value })}
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Payment Due Date *
+                <label className="mb-1 block text-xs font-bold text-muted">
+                  {tr('invoices.dueDateLabel')}
                 </label>
                 <input
                   required
                   type="date"
                   value={invForm.dueDate}
                   onChange={(e) => setInvForm({ ...invForm, dueDate: e.target.value })}
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#666666]">
-                  Tax Rate (%)
+                <label className="mb-1 block text-xs font-bold text-muted">
+                  {tr('invoices.taxRateLabel')}
                 </label>
                 <input
                   type="number"
@@ -650,15 +654,15 @@ export default function InvoicesPage() {
                   value={invForm.taxRatePercent}
                   onChange={(e) => setInvForm({ ...invForm, taxRatePercent: e.target.value })}
                   placeholder="0"
-                  className="min-h-[42px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums focus:border-[#111111] focus:outline-none"
+                  className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink tabular-nums focus:border-ink focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-[#666666]">
-                  Line Items
+                <span className="text-xs font-black uppercase tracking-wider text-muted">
+                  {tr('invoices.lineItems')}
                 </span>
                 <Button
                   type="button"
@@ -672,7 +676,7 @@ export default function InvoicesPage() {
                   }
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add item
+                  {tr('invoices.addItem')}
                 </Button>
               </div>
 
@@ -680,42 +684,42 @@ export default function InvoicesPage() {
                 <div key={idx} className="grid gap-2 sm:grid-cols-12">
                   <input
                     required
-                    placeholder="Product name *"
+                    placeholder={tr('invoices.productPlaceholder')}
                     value={item.productName}
                     onChange={(e) => {
                       const next = [...invForm.items];
                       next[idx] = { ...next[idx], productName: e.target.value };
                       setInvForm({ ...invForm, items: next });
                     }}
-                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm sm:col-span-6 focus:border-[#111111] focus:outline-none"
+                    className="min-h-[42px] rounded-xl border border-border bg-surface px-3 text-sm text-ink sm:col-span-6 focus:border-ink focus:outline-none"
                   />
                   <input
                     required
                     type="number"
                     min="0.01"
                     step="any"
-                    placeholder="Qty *"
+                    placeholder={tr('invoices.qtyPlaceholder')}
                     value={item.quantity}
                     onChange={(e) => {
                       const next = [...invForm.items];
                       next[idx] = { ...next[idx], quantity: e.target.value };
                       setInvForm({ ...invForm, items: next });
                     }}
-                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums sm:col-span-2 focus:border-[#111111] focus:outline-none"
+                    className="min-h-[42px] rounded-xl border border-border bg-surface px-3 text-sm text-ink tabular-nums sm:col-span-2 focus:border-ink focus:outline-none"
                   />
                   <input
                     required
                     type="number"
                     min="0"
                     step="any"
-                    placeholder="Unit price (₹) *"
+                    placeholder={tr('invoices.pricePlaceholder')}
                     value={item.unitPrice}
                     onChange={(e) => {
                       const next = [...invForm.items];
                       next[idx] = { ...next[idx], unitPrice: e.target.value };
                       setInvForm({ ...invForm, items: next });
                     }}
-                    className="min-h-[42px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-sm tabular-nums sm:col-span-3 focus:border-[#111111] focus:outline-none"
+                    className="min-h-[42px] rounded-xl border border-border bg-surface px-3 text-sm text-ink tabular-nums sm:col-span-3 focus:border-ink focus:outline-none"
                   />
                   <button
                     type="button"
@@ -726,8 +730,8 @@ export default function InvoicesPage() {
                         items: prev.items.filter((_, i) => i !== idx),
                       }))
                     }
-                    className="flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white text-[#666666] hover:text-[#111111] disabled:opacity-40 sm:col-span-1"
-                    aria-label="Remove item"
+                    className="flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted hover:text-ink disabled:opacity-40 sm:col-span-1"
+                    aria-label={tr('invoices.removeItemAria')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -735,8 +739,8 @@ export default function InvoicesPage() {
               ))}
             </div>
 
-            <div className="rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-[#111111]">
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-ink">
                 <input
                   type="checkbox"
                   checked={invForm.includeExtractedBank}
@@ -745,13 +749,13 @@ export default function InvoicesPage() {
                   }
                   className="h-4 w-4 accent-[#111111]"
                 />
-                Include payee bank details printed on invoice (tests bank-mismatch check)
+                {tr('invoices.includeBankLabel')}
               </label>
 
               {invForm.includeExtractedBank && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <input
-                    placeholder="Account holder name"
+                    placeholder={tr('invoices.bankHolder')}
                     value={invForm.extractedBankDetails.accountHolderName}
                     onChange={(e) =>
                       setInvForm({
@@ -762,10 +766,10 @@ export default function InvoicesPage() {
                         },
                       })
                     }
-                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                    className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink focus:border-ink focus:outline-none"
                   />
                   <input
-                    placeholder="Bank name"
+                    placeholder={tr('invoices.bankName')}
                     value={invForm.extractedBankDetails.bankName}
                     onChange={(e) =>
                       setInvForm({
@@ -776,10 +780,10 @@ export default function InvoicesPage() {
                         },
                       })
                     }
-                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                    className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink focus:border-ink focus:outline-none"
                   />
                   <input
-                    placeholder="Account number"
+                    placeholder={tr('invoices.accountNumber')}
                     value={invForm.extractedBankDetails.accountNumber}
                     onChange={(e) =>
                       setInvForm({
@@ -790,10 +794,10 @@ export default function InvoicesPage() {
                         },
                       })
                     }
-                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                    className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink focus:border-ink focus:outline-none"
                   />
                   <input
-                    placeholder="IFSC code"
+                    placeholder={tr('invoices.ifscCode')}
                     value={invForm.extractedBankDetails.ifscCode}
                     onChange={(e) =>
                       setInvForm({
@@ -804,10 +808,10 @@ export default function InvoicesPage() {
                         },
                       })
                     }
-                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs uppercase focus:border-[#111111] focus:outline-none"
+                    className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs uppercase text-ink focus:border-ink focus:outline-none"
                   />
                   <input
-                    placeholder="UPI ID (optional)"
+                    placeholder={tr('invoices.upiId')}
                     value={invForm.extractedBankDetails.upiId}
                     onChange={(e) =>
                       setInvForm({
@@ -818,23 +822,27 @@ export default function InvoicesPage() {
                         },
                       })
                     }
-                    className="min-h-[40px] rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
+                    className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
               )}
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-[#E4E4DF] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <p className="text-sm font-black text-[#111111] tabular-nums">
-                  Computed Total: {formatINR(formComputedTotal)}
+                <p className="text-sm font-black text-ink tabular-nums">
+                  {tr('invoices.computedTotal', { total: formatINR(formComputedTotal) })}
                   {formTaxRate > 0 && (
-                    <span className="ml-2 text-xs font-bold text-[#666666]">
-                      (Subtotal {formatINR(formSubtotal)} + {formTaxRate}% Tax {formatINR(formTaxAmount)})
+                    <span className="ml-2 text-xs font-bold text-muted">
+                      {tr('invoices.subtotalTax', {
+                        subtotal: formatINR(formSubtotal),
+                        rate: formTaxRate,
+                        tax: formatINR(formTaxAmount),
+                      })}
                     </span>
                   )}
                 </p>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#666666]">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
                   <input
                     type="checkbox"
                     checked={invForm.autoApproveIfValid}
@@ -843,11 +851,11 @@ export default function InvoicesPage() {
                     }
                     className="h-4 w-4 accent-[#111111]"
                   />
-                  Auto-approve &amp; reserve budget if all checks pass
+                  {tr('invoices.autoApproveCheck')}
                 </label>
               </div>
               <Button type="submit" variant="primary" disabled={isSubmittingInvoice}>
-                {isSubmittingInvoice ? 'Verifying & saving...' : 'Save & Verify Invoice'}
+                {isSubmittingInvoice ? tr('invoices.savingVerify') : tr('invoices.saveVerify')}
               </Button>
             </div>
           </form>
@@ -864,10 +872,10 @@ export default function InvoicesPage() {
               />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-black text-[#111111]">
+                  <h2 className="text-lg font-black text-ink">
                     {lastVerification.verification?.isRoutineAndValid
-                      ? 'All Details Matched — Ready to Confirm Payment'
-                      : 'Approval Required — Verification Flagged Issues'}
+                      ? tr('invoices.allMatchedTitle')
+                      : tr('invoices.approvalRequiredTitle')}
                   </h2>
                   <Pill
                     variant={
@@ -877,18 +885,18 @@ export default function InvoicesPage() {
                     }
                     size="sm"
                   >
-                    {(lastVerification.verification?.matchStatus || 'checked').replace(/_/g, ' ')}
+                    {tr(`status.${lastVerification.verification?.matchStatus || 'checked'}`)}
                   </Pill>
                 </div>
-                <p className="mt-1 text-xs text-[#666666]">
-                  Invoice {lastVerification.invoice.invoiceNumber} ·{' '}
+                <p className="mt-1 text-xs text-muted">
+                  {lastVerification.invoice.invoiceNumber} ·{' '}
                   {lastVerification.invoice.supplierName}
                   {lastVerification.verification?.matchedPurchaseOrder?.orderNumber
-                    ? ` · PO ${lastVerification.verification.matchedPurchaseOrder.orderNumber}${
+                    ? ` · PO ${lastVerification.verification.matchedPurchaseOrder.orderNumber} ${
                         lastVerification.autoCreatedPo
-                          ? ' (accepted on the go)'
+                          ? tr('invoices.acceptedOnGo')
                           : lastVerification.verification?.autoMatchedPo
-                          ? ' (auto-matched)'
+                          ? tr('invoices.autoMatched')
                           : ''
                       }`
                     : ''}{' '}
@@ -899,8 +907,8 @@ export default function InvoicesPage() {
             <button
               type="button"
               onClick={() => setLastVerification(null)}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#E4E4DF] bg-white"
-              aria-label="Dismiss verification summary"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink"
+              aria-label={tr('invoices.dismiss')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -914,8 +922,8 @@ export default function InvoicesPage() {
                     key={idx}
                     className={`rounded-xl border px-3.5 py-2.5 text-xs ${
                       flag.severity === 'critical'
-                        ? 'border-[#111111] bg-[#FFF4C2] font-bold text-[#111111]'
-                        : 'border-[#E4E4DF] bg-[#F5F6F1] text-[#111111]'
+                        ? 'border-ink bg-brand-yellow-soft font-bold text-ink'
+                        : 'border-border bg-card text-ink'
                     }`}
                   >
                     <span className="uppercase tracking-wider">[{flag.severity}] </span>
@@ -940,11 +948,11 @@ export default function InvoicesPage() {
                 }
               >
                 <CreditCard className="h-4 w-4" />
-                {busyPaymentId ? 'Processing Mock Payment...' : 'Confirm & Pay Now (Mock)'}
+                {busyPaymentId ? tr('invoices.payingMock') : tr('invoices.confirmPayMock')}
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setLastVerification(null)}>
-              Dismiss
+              {tr('invoices.dismiss')}
             </Button>
           </div>
         </Card>
@@ -953,7 +961,7 @@ export default function InvoicesPage() {
       {pendingInvoices.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black text-ink">Needs your check</h2>
+            <h2 className="text-xl font-black text-ink">{tr('invoices.needsYourCheck')}</h2>
             <Pill variant="yellow" size="sm">{pendingInvoices.length}</Pill>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -970,11 +978,11 @@ export default function InvoicesPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-base font-black text-ink">{inv.supplierName}</p>
                           <Pill variant={getMatchStatusVariant(inv.matchStatus)} size="sm">
-                            {(inv.matchStatus || 'pending').replace(/_/g, ' ')}
+                            {tr(`status.${inv.matchStatus || 'pending'}`)}
                           </Pill>
                         </div>
                         <p className="text-xs text-muted">
-                          {inv.invoiceNumber} · {inv.poNumber || 'No PO'}
+                          {inv.invoiceNumber} · {inv.poNumber || tr('common.noPo')}
                         </p>
                       </div>
                     </div>
@@ -991,7 +999,7 @@ export default function InvoicesPage() {
                     <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                       <div className="rounded-xl border border-border bg-surface p-3">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                          On file
+                          {tr('invoices.onFile')}
                         </p>
                         <p className="mt-1 text-sm font-bold text-ink">
                           {inv.registeredBankName} {maskAccount(inv.registeredAccount)}
@@ -1000,7 +1008,7 @@ export default function InvoicesPage() {
                       </div>
                       <div className="rounded-xl border border-ink bg-brand-yellow-soft p-3">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-ink">
-                          On bill
+                          {tr('invoices.onBill')}
                         </p>
                         <p className="mt-1 text-sm font-bold text-ink">
                           {inv.bankName} {maskAccount(inv.bankAccount)}
@@ -1011,7 +1019,7 @@ export default function InvoicesPage() {
                   )}
 
                   {isMismatched && (
-                    <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 py-2 text-xs font-bold text-[#111111]">
+                    <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-ink">
                       <input
                         type="checkbox"
                         checked={allowOverride}
@@ -1020,7 +1028,7 @@ export default function InvoicesPage() {
                         }
                         className="h-4 w-4 accent-[#111111]"
                       />
-                      Confirm override: approve payment despite PO/price mismatch
+                      {tr('invoices.overrideLabel')}
                     </label>
                   )}
 
@@ -1034,7 +1042,7 @@ export default function InvoicesPage() {
                       }
                     >
                       <CreditCard className="h-4 w-4" strokeWidth={2.2} />
-                      {busyPaymentId === inv.id ? 'Paying...' : 'Approve & Pay Now (Mock)'}
+                      {busyPaymentId === inv.id ? tr('invoices.paying') : tr('invoices.approvePayMock')}
                     </Button>
                     <Button
                       variant="outline"
@@ -1045,7 +1053,7 @@ export default function InvoicesPage() {
                       }
                     >
                       <Check className="h-4 w-4" strokeWidth={2.5} />
-                      Approve &amp; Reserve Only
+                      {tr('invoices.approveReserve')}
                     </Button>
                     <Button
                       variant="secondary"
@@ -1053,7 +1061,7 @@ export default function InvoicesPage() {
                       onClick={() => decideInvoice(inv.id, 'reject')}
                     >
                       <X className="h-4 w-4" strokeWidth={2.5} />
-                      Reject
+                      {tr('invoices.reject')}
                     </Button>
                     {Array.isArray(inv.ruleChecks) && inv.ruleChecks.length > 0 && (
                       <Button
@@ -1064,7 +1072,7 @@ export default function InvoicesPage() {
                         }
                       >
                         <ListChecks className="h-4 w-4" strokeWidth={2} />
-                        Details
+                        {tr('invoices.details')}
                       </Button>
                     )}
                   </div>
@@ -1078,8 +1086,8 @@ export default function InvoicesPage() {
       {activePaymentQueue.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black text-[#111111]">
-              Payment Queue (Awaiting Execution)
+            <h2 className="text-xl font-black text-ink">
+              {tr('invoices.paymentQueueTitle')}
             </h2>
             <Pill variant="yellow" size="sm">{activePaymentQueue.length}</Pill>
           </div>
@@ -1091,14 +1099,16 @@ export default function InvoicesPage() {
                     <IconCircle icon={CreditCard} size="sm" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-black text-[#111111]">
-                          {pay.supplierName || 'Supplier'}
+                        <p className="text-base font-black text-ink">
+                          {pay.supplierName || tr('common.supplier')}
                         </p>
                         <Pill
                           variant={pay.approvalStatus === 'rejected' ? 'red' : 'yellow'}
                           size="sm"
                         >
-                          {pay.approvalStatus === 'not_required' ? 'Auto-approved' : pay.approvalStatus}
+                          {pay.approvalStatus === 'not_required'
+                            ? tr('status.autoApproved')
+                            : tr(`status.${pay.approvalStatus}`) || pay.approvalStatus}
                         </Pill>
                         <Pill
                           variant={
@@ -1112,38 +1122,41 @@ export default function InvoicesPage() {
                           }
                           size="sm"
                         >
-                          {pay.paymentStatus}
+                          {tr(`status.${pay.paymentStatus}`) || pay.paymentStatus}
                         </Pill>
                       </div>
-                      <p className="text-xs text-[#666666]">
+                      <p className="text-xs text-muted">
                         {pay.invoiceNumber || pay.invoiceId}
                         {pay.poNumber ? ` · ${pay.poNumber}` : ''}
                       </p>
                     </div>
                   </div>
-                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                  <p className="text-xl font-black text-ink tabular-nums">
                     {formatINR(pay.amount)}
                   </p>
                 </div>
 
                 {pay.payeeDetails && (
-                  <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
-                    <p className="font-bold text-[#111111]">
-                      Payee: {pay.payeeDetails.accountHolderName}
+                  <div className="mt-3 rounded-xl border border-border bg-card p-3 text-xs">
+                    <p className="font-bold text-ink">
+                      {tr('invoices.payeeLabel', { name: pay.payeeDetails.accountHolderName })}
                     </p>
-                    <p className="text-[#666666]">
+                    <p className="text-muted">
                       {pay.payeeDetails.bankName} · {maskAccount(pay.payeeDetails.accountNumber)} · IFSC{' '}
                       {pay.payeeDetails.ifscCode}
                       {pay.payeeDetails.upiId ? ` · UPI ${pay.payeeDetails.upiId}` : ''}
                     </p>
                     {pay.latestAttempt?.transactionReference && (
-                      <p className="mt-1 font-bold text-[#111111]">
-                        Tx Ref: {pay.latestAttempt.transactionReference} (Attempt #{pay.latestAttempt.attemptNumber})
+                      <p className="mt-1 font-bold text-ink">
+                        {tr('invoices.txRef', {
+                          ref: pay.latestAttempt.transactionReference,
+                          num: pay.latestAttempt.attemptNumber,
+                        })}
                       </p>
                     )}
                     {pay.slipEmail?.status === 'sent' && (
-                      <p className="mt-1 text-[#111111]">
-                        Slip emailed to {pay.slipEmail.recipient}
+                      <p className="mt-1 text-ink">
+                        {tr('invoices.slipEmailedTo', { recipient: pay.slipEmail.recipient })}
                       </p>
                     )}
                   </div>
@@ -1160,10 +1173,10 @@ export default function InvoicesPage() {
                       >
                         <CreditCard className="h-3.5 w-3.5" strokeWidth={2.2} />
                         {busyPaymentId === pay.id
-                          ? 'Executing...'
+                          ? tr('invoices.executing')
                           : pay.paymentStatus === 'failed'
-                          ? 'Retry Mock Payment'
-                          : 'Confirm & Pay (Mock)'}
+                          ? tr('invoices.retryMockPay')
+                          : tr('invoices.executeMockPay')}
                       </Button>
                     )}
                   {pay.paymentStatus === 'unknown' && pay.latestAttempt?._id && (
@@ -1175,7 +1188,7 @@ export default function InvoicesPage() {
                           reconcileAttemptAction(pay.id, pay.latestAttempt._id, 'success')
                         }
                       >
-                        Reconcile: Paid
+                        {tr('invoices.reconcilePaid')}
                       </Button>
                       <Button
                         variant="secondary"
@@ -1184,7 +1197,7 @@ export default function InvoicesPage() {
                           reconcileAttemptAction(pay.id, pay.latestAttempt._id, 'failed')
                         }
                       >
-                        Reconcile: Failed
+                        {tr('invoices.reconcileFailed')}
                       </Button>
                     </>
                   )}
@@ -1196,7 +1209,7 @@ export default function InvoicesPage() {
                     }
                   >
                     <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
-                    Payment Slip
+                    {tr('invoices.paymentSlip')}
                   </Button>
                   {pay.paymentStatus === 'success' && (
                     <Button
@@ -1206,7 +1219,7 @@ export default function InvoicesPage() {
                       onClick={() => resendPaymentSlip(pay.id)}
                     >
                       <Mail className="h-3.5 w-3.5" strokeWidth={2} />
-                      Email Slip
+                      {tr('invoices.emailSlip')}
                     </Button>
                   )}
                   {pay.approvalStatus === 'pending' && pay.paymentStatus === 'pending' && (
@@ -1215,7 +1228,7 @@ export default function InvoicesPage() {
                       size="sm"
                       onClick={() => handlePaymentAction('approve', pay.id)}
                     >
-                      Approve Payment
+                      {tr('invoices.approvePayment')}
                     </Button>
                   )}
                   {!['processing', 'success', 'unknown', 'cancelled'].includes(pay.paymentStatus) && (
@@ -1224,7 +1237,7 @@ export default function InvoicesPage() {
                       size="sm"
                       onClick={() => handlePaymentAction('cancel', pay.id)}
                     >
-                      Cancel &amp; Release Budget
+                      {tr('invoices.cancelRelease')}
                     </Button>
                   )}
                 </div>
@@ -1237,8 +1250,8 @@ export default function InvoicesPage() {
       {completedPayments.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black text-[#111111]">
-              Recent Completed Payments (Slips &amp; Email Status)
+            <h2 className="text-xl font-black text-ink">
+              {tr('invoices.recentCompletedTitle')}
             </h2>
             <Pill variant="green" size="sm">{completedPayments.length}</Pill>
           </div>
@@ -1250,34 +1263,39 @@ export default function InvoicesPage() {
                     <IconCircle icon={CheckCircle2} size="sm" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-black text-[#111111]">
-                          {pay.supplierName || 'Supplier'}
+                        <p className="text-base font-black text-ink">
+                          {pay.supplierName || tr('common.supplier')}
                         </p>
-                        <Pill variant="green" size="sm">Paid</Pill>
+                        <Pill variant="green" size="sm">{tr('status.paid')}</Pill>
                       </div>
-                      <p className="text-xs text-[#666666]">
+                      <p className="text-xs text-muted">
                         {pay.invoiceNumber || pay.invoiceId}
-                        {pay.poNumber ? ` · ${pay.poNumber}` : ''} · Mock
+                        {pay.poNumber ? ` · ${pay.poNumber}` : ''}
                       </p>
                     </div>
                   </div>
-                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                  <p className="text-xl font-black text-ink tabular-nums">
                     {formatINR(pay.amount)}
                   </p>
                 </div>
 
-                <div className="mt-3 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
+                <div className="mt-3 rounded-xl border border-border bg-card p-3 text-xs">
                   {pay.latestAttempt?.transactionReference && (
-                    <p className="font-bold text-[#111111]">
-                      Tx Ref: {pay.latestAttempt.transactionReference}
+                    <p className="font-bold text-ink">
+                      {tr('invoices.txRefShort', { ref: pay.latestAttempt.transactionReference })}
                     </p>
                   )}
-                  <p className="text-[#666666]">
+                  <p className="text-muted">
                     {pay.slipEmail?.status === 'sent'
-                      ? `Slip emailed to ${pay.slipEmail.recipient} (${pay.slipEmail.transportMode || 'smtp'})`
+                      ? tr('invoices.slipEmailedMode', {
+                          recipient: pay.slipEmail.recipient,
+                          mode: pay.slipEmail.transportMode || 'smtp',
+                        })
                       : pay.slipEmail?.status === 'failed'
-                      ? `Email failed: ${pay.slipEmail.error || 'check SMTP configuration'}`
-                      : 'Slip email not sent yet'}
+                      ? tr('invoices.emailFailed', {
+                          error: pay.slipEmail.error || tr('invoices.checkSmtp'),
+                        })
+                      : tr('invoices.emailNotSent')}
                   </p>
                 </div>
 
@@ -1290,7 +1308,7 @@ export default function InvoicesPage() {
                     }
                   >
                     <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
-                    Payment Slip (PDF)
+                    {tr('invoices.paymentSlipPdf')}
                   </Button>
                   <Button
                     variant="outline"
@@ -1299,7 +1317,7 @@ export default function InvoicesPage() {
                     onClick={() => resendPaymentSlip(pay.id)}
                   >
                     <Mail className="h-3.5 w-3.5" strokeWidth={2} />
-                    {pay.slipEmail?.status === 'sent' ? 'Resend Email' : 'Email Slip'}
+                    {pay.slipEmail?.status === 'sent' ? tr('invoices.resendEmail') : tr('invoices.emailSlip')}
                   </Button>
                 </div>
               </Card>
@@ -1311,8 +1329,8 @@ export default function InvoicesPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-black text-[#111111]">
-              Pending Purchase Orders
+            <h2 className="text-xl font-black text-ink">
+              {tr('invoices.pendingPosTitle')}
             </h2>
             <Pill variant="yellow" size="sm">{pendingPurchaseOrders.length}</Pill>
           </div>
@@ -1325,7 +1343,7 @@ export default function InvoicesPage() {
             }}
           >
             <FileSpreadsheet className="h-4 w-4" strokeWidth={2} />
-            Manage Orders
+            {tr('invoices.manageOrders')}
           </Button>
         </div>
 
@@ -1333,11 +1351,11 @@ export default function InvoicesPage() {
           <Card className="p-5">
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <p className="text-sm font-bold text-[#111111]">
-                  No pending purchase orders
+                <p className="text-sm font-bold text-ink">
+                  {tr('invoices.noPendingPosTitle')}
                 </p>
-                <p className="text-xs text-[#666666]">
-                  All purchase orders are completed or cancelled. Create a new order to track incoming supplier bills.
+                <p className="text-xs text-muted">
+                  {tr('invoices.noPendingPosDesc')}
                 </p>
               </div>
               <Button
@@ -1349,7 +1367,7 @@ export default function InvoicesPage() {
                 }}
               >
                 <Plus className="h-4 w-4" strokeWidth={2.2} />
-                New Purchase Order
+                {tr('invoices.newPo')}
               </Button>
             </div>
           </Card>
@@ -1362,32 +1380,33 @@ export default function InvoicesPage() {
                     <IconCircle icon={FileSpreadsheet} size="sm" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-black text-[#111111]">{po.poNumber}</p>
+                        <p className="text-base font-black text-ink">{po.poNumber}</p>
                         <Pill variant={getPoStatusVariant(po.orderStatus)} size="sm">
-                          {(po.orderStatus || 'pending').replace(/_/g, ' ')}
+                          {tr(`status.${po.orderStatus || 'pending'}`)}
                         </Pill>
                       </div>
-                      <p className="text-xs text-[#666666]">
-                        {po.supplierName || 'Supplier'} · Ordered {formatShortDate(po.date)}
+                      <p className="text-xs text-muted">
+                        {po.supplierName || tr('common.supplier')} ·{' '}
+                        {tr('invoices.orderedOn', { date: formatShortDate(po.date, lang) })}
                         {po.expectedDeliveryDate
-                          ? ` · Due ${formatShortDate(po.expectedDeliveryDate)}`
+                          ? ` · ${tr('invoices.dueOn', { date: formatShortDate(po.expectedDeliveryDate, lang) })}`
                           : ''}
                       </p>
                     </div>
                   </div>
-                  <p className="text-xl font-black text-[#111111] tabular-nums">
+                  <p className="text-xl font-black text-ink tabular-nums">
                     {formatINR(po.totalAmount)}
                   </p>
                 </div>
 
                 {Array.isArray(po.items) && po.items.length > 0 && (
-                  <div className="mt-3 space-y-1 rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] p-3 text-xs">
+                  <div className="mt-3 space-y-1 rounded-xl border border-border bg-card p-3 text-xs">
                     {po.items.map((it, idx) => (
                       <div key={idx} className="flex justify-between gap-2">
-                        <span className="font-bold text-[#111111]">
+                        <span className="font-bold text-ink">
                           {it.name} ({it.qty} × {formatINR(it.unitPrice)})
                         </span>
-                        <span className="font-black text-[#111111] tabular-nums">
+                        <span className="font-black text-ink tabular-nums">
                           {formatINR(it.total)}
                         </span>
                       </div>
@@ -1402,7 +1421,7 @@ export default function InvoicesPage() {
                     onClick={() => handleCreateInvoiceFromPo(po)}
                   >
                     <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    Create Invoice from PO
+                    {tr('invoices.createInvoiceFromPo')}
                   </Button>
                 </div>
               </Card>
@@ -1416,18 +1435,21 @@ export default function InvoicesPage() {
           <div className="flex items-start gap-3">
             <IconCircle icon={Wallet} size="md" />
             <div>
-              <h2 className="text-xl font-black text-ink">Weekly budget limit</h2>
+              <h2 className="text-xl font-black text-ink">{tr('invoices.weeklyBudgetTitle')}</h2>
               {budget ? (
                 <p className="mt-0.5 text-sm text-muted tabular-nums">
-                  Spent {formatINR(budget.spent)} · Reserved {formatINR(budget.reserved || 0)} of{' '}
-                  {formatINR(budget.limit)} ·{' '}
+                  {tr('invoices.budgetSummary', {
+                    spent: formatINR(budget.spent),
+                    reserved: formatINR(budget.reserved || 0),
+                    limit: formatINR(budget.limit),
+                  })}{' '}
                   <span className="font-bold text-ink">
-                    {formatINR(remaining)} left
+                    {tr('invoices.budgetLeft', { amount: formatINR(remaining) })}
                   </span>
                 </p>
               ) : (
                 <p className="mt-0.5 text-sm text-muted">
-                  Set a weekly spend limit to protect your cash flow.
+                  {tr('invoices.budgetEmpty')}
                 </p>
               )}
             </div>
@@ -1440,11 +1462,11 @@ export default function InvoicesPage() {
               step="100"
               value={inputLimit}
               onChange={(e) => setBudgetDraft(e.target.value)}
-              placeholder="Weekly limit (₹)"
+              placeholder={tr('invoices.budgetPlaceholder')}
               className="min-h-[44px] w-full rounded-xl border border-border bg-surface px-4 text-sm font-bold text-ink tabular-nums focus:border-ink focus:outline-none sm:w-48"
             />
             <Button type="submit" variant="secondary" disabled={isSavingBudget || !inputLimit}>
-              {isSavingBudget ? 'Saving...' : 'Save limit'}
+              {isSavingBudget ? tr('common.saving') : tr('invoices.saveLimit')}
             </Button>
           </form>
         </div>
@@ -1461,7 +1483,7 @@ export default function InvoicesPage() {
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-black text-ink">All invoices</h2>
+          <h2 className="text-xl font-black text-ink">{tr('invoices.allInvoicesTitle')}</h2>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -1470,7 +1492,7 @@ export default function InvoicesPage() {
               onClick={() => exportLogsToCSV(filtered)}
             >
               <Download className="h-4 w-4" strokeWidth={2} />
-              Export CSV
+              {tr('invoices.exportCsv')}
             </Button>
             <Button
               variant="outline"
@@ -1479,7 +1501,7 @@ export default function InvoicesPage() {
               onClick={() => downloadSummaryReport(invoices, budget, reservedAmount)}
             >
               <FileText className="h-4 w-4" strokeWidth={2} />
-              Summary
+              {tr('invoices.summary')}
             </Button>
           </div>
         </div>
@@ -1490,14 +1512,14 @@ export default function InvoicesPage() {
               {['ALL', 'APPROVED', 'PAID', 'HELD', 'BLOCKED'].map((key) => {
                 const label =
                   key === 'ALL'
-                    ? 'All'
+                    ? tr('common.all')
                     : key === 'APPROVED'
-                    ? 'Approved'
+                    ? tr('status.approved')
                     : key === 'PAID'
-                    ? 'Paid'
+                    ? tr('status.paid')
                     : key === 'HELD'
-                    ? 'Needs check'
-                    : 'Rejected';
+                    ? tr('status.needsCheck')
+                    : tr('status.rejected');
                 return (
                   <button
                     key={key}
@@ -1524,7 +1546,7 @@ export default function InvoicesPage() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search supplier or bill #..."
+                placeholder={tr('invoices.searchPlaceholder')}
                 className="min-h-[42px] w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm text-ink placeholder:text-muted focus:border-ink focus:bg-surface focus:outline-none"
               />
             </div>
@@ -1534,13 +1556,13 @@ export default function InvoicesPage() {
             <div className="p-6">
               <EmptyState
                 useIllustration
-                title={invoices.length === 0 ? 'No invoices yet' : 'No matching invoices'}
+                title={invoices.length === 0 ? tr('invoices.emptyTitle') : tr('invoices.emptyNoMatchTitle')}
                 description={
                   invoices.length === 0
-                    ? 'Create or upload your first supplier bill to build your record.'
-                    : 'Try another search word or filter.'
+                    ? tr('invoices.emptyDesc')
+                    : tr('invoices.emptyNoMatchDesc')
                 }
-                actionLabel={invoices.length === 0 ? 'New Invoice' : undefined}
+                actionLabel={invoices.length === 0 ? tr('invoices.newInvoice') : undefined}
                 onAction={invoices.length === 0 ? () => setShowCreateInvoice(true) : undefined}
               />
             </div>
@@ -1550,20 +1572,20 @@ export default function InvoicesPage() {
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border bg-card text-xs font-bold uppercase tracking-wider text-muted">
-                      <th className="px-5 py-3.5">Date</th>
-                      <th className="px-4 py-3.5">Supplier</th>
-                      <th className="px-4 py-3.5">Bill #</th>
-                      <th className="px-4 py-3.5 text-right">Amount</th>
-                      <th className="px-4 py-3.5">Status</th>
-                      <th className="px-4 py-3.5">Note</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th className="px-5 py-3.5">{tr('invoices.colDate')}</th>
+                      <th className="px-4 py-3.5">{tr('invoices.colSupplier')}</th>
+                      <th className="px-4 py-3.5">{tr('invoices.colBill')}</th>
+                      <th className="px-4 py-3.5 text-right">{tr('invoices.colAmount')}</th>
+                      <th className="px-4 py-3.5">{tr('invoices.colStatus')}</th>
+                      <th className="px-4 py-3.5">{tr('invoices.colNote')}</th>
+                      <th className="px-5 py-3.5 text-right">{tr('invoices.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-surface">
                     {filtered.map((inv) => (
                       <tr key={inv.id} className="hover:bg-card">
                         <td className="whitespace-nowrap px-5 py-3.5 text-xs text-muted">
-                          {formatDateTime(inv.timestamp || inv.createdAt)}
+                          {formatDateTime(inv.timestamp || inv.createdAt, lang)}
                         </td>
                         <td className="px-4 py-3.5 font-bold text-ink">
                           {inv.supplierName}
@@ -1575,7 +1597,7 @@ export default function InvoicesPage() {
                           {formatINR(inv.amount)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5">
-                          <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
+                          <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} tr={tr} />
                         </td>
                         <td className="max-w-xs px-4 py-3.5 text-xs text-muted">
                           {getLocalizedReason(inv, lang) || '—'}
@@ -1599,7 +1621,7 @@ export default function InvoicesPage() {
                                 }}
                               >
                                 <ReceiptText className="h-3.5 w-3.5" strokeWidth={2} />
-                                Slip
+                                {tr('invoices.slip')}
                               </Button>
                             )}
                             {Array.isArray(inv.ruleChecks) && inv.ruleChecks.length > 0 && (
@@ -1610,7 +1632,7 @@ export default function InvoicesPage() {
                                   setModalState({ open: true, mode: 'rules', invoice: inv })
                                 }
                               >
-                                Checks
+                                {tr('invoices.checks')}
                               </Button>
                             )}
                           </div>
@@ -1628,7 +1650,7 @@ export default function InvoicesPage() {
                       <div>
                         <p className="font-bold text-ink">{inv.supplierName}</p>
                         <p className="text-xs text-muted">
-                          {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt)}
+                          {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt, lang)}
                         </p>
                       </div>
                       <p className="font-black text-ink tabular-nums">
@@ -1636,7 +1658,7 @@ export default function InvoicesPage() {
                       </p>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
+                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} tr={tr} />
                       <div className="flex gap-1.5">
                         {(inv.decision === 'PAID' || inv.decision === 'APPROVED') && (
                           <Button
@@ -1654,7 +1676,7 @@ export default function InvoicesPage() {
                               });
                             }}
                           >
-                            Slip
+                            {tr('invoices.slip')}
                           </Button>
                         )}
                       </div>

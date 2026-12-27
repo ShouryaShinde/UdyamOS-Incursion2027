@@ -43,11 +43,13 @@ export function maskAccount(accountNumber = '') {
   return `****${clean.slice(-4)}`;
 }
 
-export function formatDateTime(isoString) {
+import { getLocale } from '../i18n/translations';
+
+export function formatDateTime(isoString, lang = 'en') {
   if (!isoString) return '—';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return String(isoString);
-  return date.toLocaleString('en-IN', {
+  return date.toLocaleString(getLocale(lang), {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -56,11 +58,11 @@ export function formatDateTime(isoString) {
   });
 }
 
-export function formatShortDate(isoString) {
+export function formatShortDate(isoString, lang = 'en') {
   if (!isoString) return '—';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return String(isoString);
-  return date.toLocaleDateString('en-IN', {
+  return date.toLocaleDateString(getLocale(lang), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',

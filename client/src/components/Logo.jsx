@@ -1,4 +1,7 @@
+import { useAppData } from '../context/AppDataContext';
+
 export default function Logo({ compact = false, light = false, showTagline = false }) {
+  const { tr } = useAppData();
   return (
     <div className="inline-flex flex-col select-none">
       <div className="inline-flex items-center gap-2.5">
@@ -42,7 +45,7 @@ export default function Logo({ compact = false, light = false, showTagline = fal
       </div>
       {showTagline && !compact && (
         <span className="mt-2 inline-block w-fit rounded-md bg-brand-yellow px-3 py-1 text-sm font-bold text-brand-black">
-          Your Business, Simplified.
+          {tr('brand.tagline')}
         </span>
       )}
     </div>

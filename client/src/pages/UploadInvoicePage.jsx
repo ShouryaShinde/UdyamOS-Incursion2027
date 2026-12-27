@@ -25,11 +25,11 @@ import { extractInvoiceOCR, resolveAssetUrl, uploadInvoice } from '../services/a
 import { useAppData } from '../context/AppDataContext';
 import { formatINR, formatShortDate } from '../utils/format';
 
-const STEPS = [
-  { num: 1, label: 'Upload' },
-  { num: 2, label: 'Extract' },
-  { num: 3, label: 'Review' },
-  { num: 4, label: 'Done' },
+const STEP_KEYS = [
+  { num: 1, key: 'upload.step1' },
+  { num: 2, key: 'upload.step2' },
+  { num: 3, key: 'upload.step3' },
+  { num: 4, key: 'upload.step4' },
 ];
 
 function paiseToInputRupees(paise) {
@@ -40,7 +40,7 @@ function paiseToInputRupees(paise) {
 
 export default function UploadInvoicePage() {
   const navigate = useNavigate();
-  const { stock, suppliers, purchaseOrders, invoices, confirmInvoice, submitInvoice, saveSupplier } =
+  const { stock, suppliers, purchaseOrders, invoices, lang, tr, confirmInvoice, submitInvoice, saveSupplier } =
     useAppData();
 
   const fileRef = useRef(null);
@@ -238,7 +238,7 @@ export default function UploadInvoicePage() {
         setStep(4);
       }
     } catch (err) {
-      setErrorMsg(err?.message || 'Something went wrong. Please try again.');
+      setErrorMsg(err?.message || tr('common.genericError'));
       setStep(1);
     } finally {
       setIsReading(false);
@@ -350,7 +350,7 @@ export default function UploadInvoicePage() {
       setStep(4);
     } catch (err) {
       console.warn('[UdyamOS] Invoice confirm failed:', err);
-      setErrorMsg('Something went wrong. Please try again.');
+      setErrorMsg(tr('common.genericError'));
     } finally {
       setIsConfirming(false);
     }
@@ -358,7 +358,7 @@ export default function UploadInvoicePage() {
 
   const handleSubmitForPaymentVerification = async () => {
     if (!selectedSupplierId) {
-      setErrorMsg('Please select a supplier before submitting for payment verification.');
+      setErrorMsg(tr('upload.errSelectSupplier'));
       return;
     }
     const activeLines = lines
@@ -369,7 +369,7 @@ export default function UploadInvoicePage() {
         unitPrice: Number(l.unitPrice) || 0,
       }));
     if (activeLines.length === 0) {
-      setErrorMsg('At least one active line item with a product name is required.');
+      setErrorMsg(tr('upload.errAtLeastOneItem'));
       return;
     }
     const finalInvNumber =
@@ -379,7 +379,7 @@ export default function UploadInvoicePage() {
         ? draft.invoiceNumber.trim()
         : '';
     if (!finalInvNumber) {
-      setErrorMsg('Please enter the invoice number before saving.');
+      setErrorMsg(tr('upload.errInvoiceNumber'));
       return;
     }
     const bankDetailsToSend =
@@ -426,7 +426,7 @@ export default function UploadInvoicePage() {
       });
       navigate('/invoices');
     } catch (err) {
-      setErrorMsg(err?.message || 'Could not submit invoice for payment verification.');
+      setErrorMsg(err?.message || tr('upload.errSubmitFailed'));
     } finally {
       setIsSubmittingPaymentCheck(false);
     }
@@ -462,24 +462,24 @@ export default function UploadInvoicePage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Pill>Upload Invoice</Pill>
+          <Pill>{tr('upload.pill')}</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
-            From bill to stock in seconds
+            {tr('upload.title')}
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Take a photo or upload a bill. Check any item that looks unsure, then confirm.
+            {tr('upload.subtitle')}
           </p>
         </div>
         {step > 1 && (
           <Button variant="outline" size="sm" onClick={resetAll}>
             <RotateCcw className="h-4 w-4" strokeWidth={2} />
-            Start over
+            {tr('upload.startOver')}
           </Button>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {STEPS.map((s) => {
+        {STEP_KEYS.map((s) => {
           const active = step === s.num;
           const done = step > s.num;
           return (
@@ -504,7 +504,7 @@ export default function UploadInvoicePage() {
               >
                 {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : s.num}
               </span>
-              <span className="truncate">{s.label}</span>
+              <span className="truncate">{tr(s.key)}</span>
             </div>
           );
         })}
@@ -532,7 +532,7 @@ export default function UploadInvoicePage() {
                   : 'text-muted hover:text-ink'
               }`}
             >
-              Upload photo / PDF
+              {tr('upload.tabUpload')}
             </button>
             <button
               type="button"
@@ -543,7 +543,7 @@ export default function UploadInvoicePage() {
                   : 'text-muted hover:text-ink'
               }`}
             >
-              Paste text
+              {tr('upload.tabText')}
             </button>
           </div>
 
@@ -585,20 +585,20 @@ export default function UploadInvoicePage() {
 
               <IconCircle icon={UploadCloud} size="lg" />
               <h2 className="mt-4 text-xl font-black text-ink">
-                Drop your bill photo here
+                {tr('upload.dropTitle')}
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Supports JPG, JPEG, PNG, or WEBP up to 10 MB
+                {tr('upload.dropSub')}
               </p>
 
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button variant="primary" size="lg" onClick={() => fileRef.current?.click()}>
                   <FileText className="h-4 w-4" strokeWidth={2.2} />
-                  Choose file
+                  {tr('upload.chooseFile')}
                 </Button>
                 <Button variant="secondary" size="lg" onClick={() => cameraRef.current?.click()}>
                   <Camera className="h-4 w-4" strokeWidth={2.2} />
-                  Take photo
+                  {tr('upload.takePhoto')}
                 </Button>
               </div>
             </div>
@@ -608,7 +608,7 @@ export default function UploadInvoicePage() {
                 rows={7}
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                placeholder="Paste a supplier bill message from WhatsApp or SMS here..."
+                placeholder={tr('upload.pastePlaceholder')}
                 className="w-full rounded-xl border border-border bg-surface p-4 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
               />
               <div className="flex justify-end">
@@ -618,7 +618,7 @@ export default function UploadInvoicePage() {
                   disabled={!pasteText.trim()}
                   onClick={() => runExtraction({ text: pasteText.trim() })}
                 >
-                  Read bill
+                  {tr('upload.readBill')}
                   <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
                 </Button>
               </div>
@@ -628,43 +628,43 @@ export default function UploadInvoicePage() {
       )}
 
       {step === 2 && isReading && (
-        <LoadingState label="Running OCR and extracting invoice details with AI..." />
+        <LoadingState label={tr('upload.readingLabel')} />
       )}
 
       {step === 3 && draft && (
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="p-5 lg:col-span-5">
-            <h2 className="text-lg font-black text-ink">Bill summary</h2>
+            <h2 className="text-lg font-black text-ink">{tr('upload.billSummary')}</h2>
             {draft.source === 'llm' ? (
               <div className="mt-4 space-y-3 rounded-xl border border-border bg-surface p-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-black uppercase tracking-wider text-muted">
-                    Extracted Fields (Review & Edit)
+                    {tr('upload.extractedFields')}
                   </span>
                   {ocrResult?.modelMode && (
                     <Pill variant="yellow" size="sm">
-                      OCR: {ocrResult.modelMode}
+                      {tr('upload.ocrBadge', { mode: ocrResult.modelMode })}
                     </Pill>
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-ink">Invoice Number *</label>
+                  <label className="mb-1 block font-bold text-ink">{tr('upload.invoiceNumber')}</label>
                   <input
                     type="text"
                     value={extractedInvoiceNumber}
                     onChange={(e) => setExtractedInvoiceNumber(e.target.value)}
-                    placeholder="e.g. INV-2026-001"
+                    placeholder={tr('upload.invoiceNumberPlaceholder')}
                     className="min-h-[40px] w-full rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink focus:border-ink focus:bg-surface focus:outline-none"
                   />
                 </div>
                 {extractedSupplierName && (
                   <p className="rounded-lg bg-brand-yellow-soft px-3 py-2 text-[11px] font-bold text-ink">
-                    Detected supplier: &ldquo;{extractedSupplierName}&rdquo;
+                    {tr('upload.detectedSupplier', { name: extractedSupplierName })}
                   </p>
                 )}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block font-bold text-ink">Invoice Date *</label>
+                    <label className="mb-1 block font-bold text-ink">{tr('upload.invoiceDate')}</label>
                     <input
                       type="date"
                       value={invoiceDate}
@@ -673,7 +673,7 @@ export default function UploadInvoicePage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-bold text-ink">Due Date *</label>
+                    <label className="mb-1 block font-bold text-ink">{tr('upload.dueDate')}</label>
                     <input
                       type="date"
                       value={dueDate}
@@ -683,7 +683,7 @@ export default function UploadInvoicePage() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold text-ink">Tax Rate (%)</label>
+                  <label className="mb-1 block font-bold text-ink">{tr('upload.taxRate')}</label>
                   <input
                     type="number"
                     min="0"
@@ -697,19 +697,19 @@ export default function UploadInvoicePage() {
                 </div>
                 <div className="space-y-1.5 border-t border-border pt-2.5">
                   <div className="flex justify-between gap-2 text-xs text-muted">
-                    <span>Items Subtotal</span>
+                    <span>{tr('upload.itemsSubtotal')}</span>
                     <span className="font-bold text-ink tabular-nums">
                       {formatINR(activeSubtotal)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2 text-xs text-muted">
-                    <span>Tax ({parsedTaxRate}%)</span>
+                    <span>{tr('upload.taxLabel', { rate: parsedTaxRate })}</span>
                     <span className="font-bold text-ink tabular-nums">
                       {formatINR(activeTaxAmount)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2 pt-1 text-sm">
-                    <span className="font-bold text-ink">Recomputed Total</span>
+                    <span className="font-bold text-ink">{tr('upload.recomputedTotal')}</span>
                     <span className="text-lg font-black text-ink tabular-nums">
                       {formatINR(activeTotal)}
                     </span>
@@ -719,8 +719,10 @@ export default function UploadInvoicePage() {
                   <div className="flex items-start gap-2 rounded-xl border border-[#B91C1C] bg-[#FEE2E2] px-3 py-2 text-[11px] font-bold text-[#991B1B]">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
                     <span>
-                      Printed/LLM total ({formatINR(draft.llmReportedTotalPaise / 100)}) does not
-                      match recomputed total ({formatINR(activeTotal)}). Please verify items or tax rate.
+                      {tr('upload.mismatchWarning', {
+                        reported: formatINR(draft.llmReportedTotalPaise / 100),
+                        computed: formatINR(activeTotal),
+                      })}
                     </span>
                   </div>
                 )}
@@ -728,19 +730,19 @@ export default function UploadInvoicePage() {
             ) : (
               <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface p-4 text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted">Supplier</span>
+                  <span className="text-muted">{tr('common.supplier')}</span>
                   <span className="font-bold text-ink text-right">{draft.supplierName}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted">Invoice #</span>
+                  <span className="text-muted">{tr('upload.invoiceNumShort')}</span>
                   <span className="font-bold text-ink">{draft.invoiceNumber}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted">Date</span>
+                  <span className="text-muted">{tr('upload.date')}</span>
                   <span className="font-bold text-ink">{draft.invoiceDate}</span>
                 </div>
                 <div className="flex justify-between gap-2 border-t border-border pt-2">
-                  <span className="font-bold text-ink">Total</span>
+                  <span className="font-bold text-ink">{tr('upload.total')}</span>
                   <span className="text-lg font-black text-ink tabular-nums">
                     {formatINR(activeTotal)}
                   </span>
@@ -751,27 +753,27 @@ export default function UploadInvoicePage() {
             {draft.bankDetails && (
               <div className="mt-4 space-y-2 rounded-xl border border-gold-border bg-brand-yellow-soft p-4 text-xs">
                 <p className="font-black uppercase tracking-wider text-ink">
-                  Bank Details Found on Invoice (Untrusted)
+                  {tr('upload.bankDetailsTitle')}
                 </p>
                 <div className="space-y-1 text-ink">
                   {draft.bankDetails.accountHolderName && (
                     <p>
-                      Holder: <span className="font-bold">{draft.bankDetails.accountHolderName}</span>
+                      {tr('upload.holder')}: <span className="font-bold">{draft.bankDetails.accountHolderName}</span>
                     </p>
                   )}
                   {draft.bankDetails.bankName && (
                     <p>
-                      Bank: <span className="font-bold">{draft.bankDetails.bankName}</span>
+                      {tr('upload.bank')}: <span className="font-bold">{draft.bankDetails.bankName}</span>
                     </p>
                   )}
                   {draft.bankDetails.accountNumber && (
                     <p>
-                      Account: <span className="font-bold">{draft.bankDetails.accountNumber}</span>
+                      {tr('upload.account')}: <span className="font-bold">{draft.bankDetails.accountNumber}</span>
                     </p>
                   )}
                   {draft.bankDetails.ifscCode && (
                     <p>
-                      IFSC: <span className="font-bold">{draft.bankDetails.ifscCode}</span>
+                      {tr('upload.ifsc')}: <span className="font-bold">{draft.bankDetails.ifscCode}</span>
                     </p>
                   )}
                 </div>
@@ -782,28 +784,28 @@ export default function UploadInvoicePage() {
                     onChange={(e) => setIncludeExtractedBankDetails(e.target.checked)}
                     className="h-4 w-4 accent-[#111111]"
                   />
-                  <span>Check these against supplier&apos;s verified bank details</span>
+                  <span>{tr('upload.checkBankLabel')}</span>
                 </label>
                 <p className="text-[11px] text-muted">
-                  Verified supplier bank details are never overwritten automatically.
+                  {tr('upload.bankSafetyNote')}
                 </p>
               </div>
             )}
 
             <div className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4 text-xs">
               <p className="font-black uppercase tracking-wider text-muted">
-                Payment Verification Details
+                {tr('upload.paymentVerificationTitle')}
               </p>
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="font-bold text-ink">Supplier *</label>
+                  <label className="font-bold text-ink">{tr('upload.supplierLabel')}</label>
                   <button
                     type="button"
                     onClick={() => setQuickSupplierOpen(true)}
                     className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-ink underline decoration-brand-yellow decoration-2 underline-offset-2"
                   >
                     <Plus className="h-3 w-3" strokeWidth={2.5} />
-                    Add new supplier
+                    {tr('upload.addNewSupplier')}
                   </button>
                 </div>
                 <select
@@ -814,17 +816,17 @@ export default function UploadInvoicePage() {
                   }}
                   className="min-h-[40px] w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-ink focus:outline-none"
                 >
-                  <option value="">Select verified supplier...</option>
+                  <option value="">{tr('upload.selectSupplier')}</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.isVerified ? 'Verified' : 'Unverified'})
+                      {s.name} ({s.isVerified ? tr('common.verified') : tr('common.unverified')})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="mb-1 block font-bold text-ink">
-                  Purchase Order (auto-matches if left blank)
+                  {tr('upload.poLabel')}
                 </label>
                 <select
                   value={acceptPurchaseOnTheGo ? '' : selectedPoId}
@@ -834,8 +836,8 @@ export default function UploadInvoicePage() {
                 >
                   <option value="">
                     {acceptPurchaseOnTheGo
-                      ? 'Auto-creating confirmed PO on the go'
-                      : 'Auto-match open PO (or No PO)'}
+                      ? tr('upload.poAutoCreating')
+                      : tr('upload.poAutoMatch')}
                   </option>
                   {purchaseOrders
                     .filter(
@@ -860,7 +862,7 @@ export default function UploadInvoicePage() {
                         <option key={po.id} value={po.id}>
                           {po.poNumber} · {formatINR(po.totalAmount)}
                           {summary ? ` · ${summary}` : ''}
-                          {po.date ? ` · ${formatShortDate(po.date)}` : ''}
+                          {po.date ? ` · ${formatShortDate(po.date, lang)}` : ''}
                         </option>
                       );
                     })}
@@ -878,9 +880,9 @@ export default function UploadInvoicePage() {
                     className="mt-0.5 h-4 w-4 accent-[#111111]"
                   />
                   <span>
-                    Accept purchase on the go (no manual PO needed)
+                    {tr('upload.acceptOnTheGo')}
                     <span className="mt-0.5 block text-[11px] font-normal text-muted">
-                      Confirm these items, prices &amp; tax as an accepted Purchase Order and verify immediately.
+                      {tr('upload.acceptOnTheGoDesc')}
                     </span>
                   </span>
                 </label>
@@ -892,18 +894,18 @@ export default function UploadInvoicePage() {
                       onChange={(e) => setAutoApproveOnTheGo(e.target.checked)}
                       className="h-3.5 w-3.5 accent-[#111111]"
                     />
-                    Auto-approve &amp; reserve weekly budget if all checks pass
+                    {tr('upload.autoApproveLabel')}
                   </label>
                 )}
               </div>
             {draft.source !== 'llm' && (
               <div>
-                <label className="mb-1 block font-bold text-[#111111]">Due Date *</label>
+                <label className="mb-1 block font-bold text-ink">{tr('upload.dueDate')}</label>
                 <input
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-white px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-border bg-surface px-3 text-xs font-bold text-ink focus:border-ink focus:outline-none"
                 />
               </div>
             )}
@@ -913,7 +915,7 @@ export default function UploadInvoicePage() {
               <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface p-2">
                 <img
                   src={displayPreviewUrl}
-                  alt="Uploaded bill preview"
+                  alt={tr('upload.billSummary')}
                   className="max-h-72 w-full rounded-lg object-contain"
                 />
               </div>
@@ -933,29 +935,35 @@ export default function UploadInvoicePage() {
             <Card className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-black text-ink">
-                  Found {lines.length} {lines.length === 1 ? 'item' : 'items'}.{' '}
+                  {tr('upload.foundItems', {
+                    count: lines.length,
+                    unit: lines.length === 1 ? tr('common.item') : tr('common.items'),
+                  })}{' '}
                   {unresolvedCount > 0 ? (
                     <span className="rounded-md bg-brand-yellow text-brand-black px-2 py-0.5 text-base">
-                      {unresolvedCount} {unresolvedCount === 1 ? 'needs' : 'need'} a quick check.
+                      {tr('upload.needsQuickCheck', {
+                        count: unresolvedCount,
+                        verb: unresolvedCount === 1 ? tr('upload.needVerbOne') : tr('upload.needVerbMany'),
+                      })}
                     </span>
                   ) : (
                     <span className="text-muted font-bold">
-                      {draft.source === 'llm' ? 'Review & edit before saving.' : 'Ready to save.'}
+                      {draft.source === 'llm' ? tr('upload.reviewBeforeSave') : tr('upload.readyToSave')}
                     </span>
                   )}
                 </h2>
                 {draft.source === 'llm' && (
                   <Button variant="outline" size="sm" onClick={handleAddLineItem}>
                     <Plus className="h-4 w-4" strokeWidth={2.2} />
-                    Add item
+                    {tr('upload.addItem')}
                   </Button>
                 )}
               </div>
 
               <div className="mt-4 space-y-3">
                 {draft.source === 'llm' && lines.length === 0 && (
-                  <p className="rounded-xl border border-dashed border-[#C8C8C1] bg-[#F5F6F1] p-4 text-sm text-[#666666]">
-                    No line items were detected automatically. Click <strong>Add item</strong> to enter them manually.
+                  <p className="rounded-xl border border-dashed border-control bg-card p-4 text-sm text-muted">
+                    {tr('upload.noItemsHint')}
                   </p>
                 )}
                 {lines.map((line) => {
@@ -963,24 +971,24 @@ export default function UploadInvoicePage() {
                     return (
                       <div
                         key={line.id}
-                        className="rounded-2xl border border-[#E4E4DF] bg-white p-4"
+                        className="rounded-2xl border border-border bg-surface p-4"
                       >
                         <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
                           <div className="sm:col-span-5">
-                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
-                              Item Name
+                            <label className="mb-1 block text-[11px] font-bold text-muted">
+                              {tr('upload.itemName')}
                             </label>
                             <input
                               type="text"
                               value={line.suggestedName}
                               onChange={(e) => handleItemNameChange(line.id, e.target.value)}
-                              placeholder="Product name"
-                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-3 text-xs font-bold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                              placeholder={tr('upload.productNamePlaceholder')}
+                              className="min-h-[40px] w-full rounded-xl border border-border bg-card px-3 text-xs font-bold text-ink focus:border-ink focus:bg-surface focus:outline-none"
                             />
                           </div>
                           <div className="sm:col-span-2">
-                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
-                              Qty
+                            <label className="mb-1 block text-[11px] font-bold text-muted">
+                              {tr('upload.qty')}
                             </label>
                             <input
                               type="number"
@@ -988,12 +996,12 @@ export default function UploadInvoicePage() {
                               step="any"
                               value={line.qty}
                               onChange={(e) => handleQtyChange(line.id, e.target.value)}
-                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-center text-xs font-black text-[#111111] tabular-nums focus:border-[#111111] focus:bg-white focus:outline-none"
+                              className="min-h-[40px] w-full rounded-xl border border-border bg-card px-2.5 text-center text-xs font-black text-ink tabular-nums focus:border-ink focus:bg-surface focus:outline-none"
                             />
                           </div>
                           <div className="sm:col-span-3">
-                            <label className="mb-1 block text-[11px] font-bold text-[#666666]">
-                              Unit Price (₹)
+                            <label className="mb-1 block text-[11px] font-bold text-muted">
+                              {tr('upload.unitPrice')}
                             </label>
                             <input
                               type="number"
@@ -1001,18 +1009,18 @@ export default function UploadInvoicePage() {
                               step="0.01"
                               value={line.unitPrice}
                               onChange={(e) => handleUnitPriceChange(line.id, e.target.value)}
-                              className="min-h-[40px] w-full rounded-xl border border-[#E4E4DF] bg-[#F5F6F1] px-2.5 text-right text-xs font-black text-[#111111] tabular-nums focus:border-[#111111] focus:bg-white focus:outline-none"
+                              className="min-h-[40px] w-full rounded-xl border border-border bg-card px-2.5 text-right text-xs font-black text-ink tabular-nums focus:border-ink focus:bg-surface focus:outline-none"
                             />
                           </div>
                           <div className="flex items-center justify-between gap-2 sm:col-span-2 sm:justify-end">
-                            <span className="text-sm font-black text-[#111111] tabular-nums">
+                            <span className="text-sm font-black text-ink tabular-nums">
                               {formatINR((Number(line.qty) || 0) * (Number(line.unitPrice) || 0))}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleRemoveLineItem(line.id)}
-                              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E4E4DF] text-[#666666] hover:border-[#B91C1C] hover:text-[#B91C1C]"
-                              aria-label="Remove item"
+                              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border text-muted hover:border-[#B91C1C] hover:text-[#B91C1C]"
+                              aria-label={tr('upload.removeItem')}
                             >
                               <Trash2 className="h-4 w-4" strokeWidth={2} />
                             </button>
@@ -1038,23 +1046,23 @@ export default function UploadInvoicePage() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-base font-bold text-ink">
-                              {line.skipped ? `${line.rawName} (Skipped)` : line.suggestedName}
+                              {line.skipped ? `${line.rawName} ${tr('upload.skippedSuffix')}` : line.suggestedName}
                             </p>
                             {needsDecision ? (
-                              <Pill variant="yellow" size="sm">Quick check</Pill>
+                              <Pill variant="yellow" size="sm">{tr('upload.quickCheck')}</Pill>
                             ) : !line.skipped ? (
-                              <Pill variant="green" size="sm">Matched</Pill>
+                              <Pill variant="green" size="sm">{tr('status.matched')}</Pill>
                             ) : null}
                           </div>
                           <p className="mt-0.5 text-xs text-muted">
-                            Read as &ldquo;{line.rawName}&rdquo; · {formatINR(line.unitPrice)} each
+                            {tr('upload.readAsEach', { name: line.rawName, price: formatINR(line.unitPrice) })}
                           </p>
                         </div>
 
                         {!line.skipped && (
                           <div className="flex items-center gap-2">
                             <label className="sr-only" htmlFor={`qty-${line.id}`}>
-                              Quantity
+                              {tr('upload.qty')}
                             </label>
                             <input
                               id={`qty-${line.id}`}
@@ -1074,7 +1082,7 @@ export default function UploadInvoicePage() {
                       {needsDecision && (
                         <div className="mt-3 rounded-xl border border-border bg-surface p-3.5">
                           <p className="text-sm font-bold text-ink">
-                            Is &ldquo;{line.rawName}&rdquo; = {line.suggestedName}?
+                            {tr('upload.confirmQuestion', { raw: line.rawName, suggested: line.suggestedName })}
                           </p>
                           <div className="mt-2.5 flex flex-wrap gap-2">
                             <Button
@@ -1083,7 +1091,7 @@ export default function UploadInvoicePage() {
                               onClick={() => handleConfirmMatch(line.id)}
                             >
                               <Check className="h-4 w-4" strokeWidth={2.5} />
-                              Yes
+                              {tr('common.yes')}
                             </Button>
                             <Button
                               variant="outline"
@@ -1091,14 +1099,14 @@ export default function UploadInvoicePage() {
                               onClick={() => handleRejectMatch(line.id)}
                             >
                               <X className="h-4 w-4" strokeWidth={2.5} />
-                              No
+                              {tr('common.no')}
                             </Button>
                           </div>
 
                           {choosingLineId === line.id && (
                             <div className="mt-3 border-t border-border pt-3">
                               <label className="block text-xs font-bold text-muted">
-                                Choose the right item or skip:
+                                {tr('upload.chooseRightOrSkip')}
                               </label>
                               <select
                                 defaultValue=""
@@ -1110,14 +1118,14 @@ export default function UploadInvoicePage() {
                                 className="mt-1.5 min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm font-bold text-ink focus:border-ink focus:outline-none"
                               >
                                 <option value="" disabled>
-                                  Select item from your stock...
+                                  {tr('upload.selectFromStock')}
                                 </option>
                                 {stock.map((s) => (
                                   <option key={s.id} value={s.id}>
                                     {s.name} ({s.qty} {s.unit})
                                   </option>
                                 ))}
-                                <option value="__SKIP__">Skip this item</option>
+                                <option value="__SKIP__">{tr('upload.skipItem')}</option>
                               </select>
                             </div>
                           )}
@@ -1131,10 +1139,13 @@ export default function UploadInvoicePage() {
               <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted">
                   {unresolvedCount > 0
-                    ? `Confirm ${unresolvedCount} remaining ${unresolvedCount === 1 ? 'item' : 'items'} to continue.`
+                    ? tr('upload.confirmRemaining', {
+                        count: unresolvedCount,
+                        unit: unresolvedCount === 1 ? tr('common.item') : tr('common.items'),
+                      })
                     : draft.source === 'llm'
-                    ? 'Select a supplier and save to run verification checks.'
-                    : 'Everything looks good. Ready to update stock.'}
+                    ? tr('upload.selectSupplierHint')
+                    : tr('upload.readyToUpdateStock')}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -1143,7 +1154,7 @@ export default function UploadInvoicePage() {
                     disabled={unresolvedCount > 0 || isSubmittingPaymentCheck || !selectedSupplierId}
                     onClick={handleSubmitForPaymentVerification}
                   >
-                    {isSubmittingPaymentCheck ? 'Verifying...' : 'Save for Payment Verification'}
+                    {isSubmittingPaymentCheck ? tr('upload.verifying') : tr('upload.saveForVerification')}
                   </Button>
                   {draft.source !== 'llm' && (
                     <Button
@@ -1152,7 +1163,7 @@ export default function UploadInvoicePage() {
                       disabled={unresolvedCount > 0 || isConfirming}
                       onClick={handleFinalConfirm}
                     >
-                      {isConfirming ? 'Updating stock...' : 'Confirm & update stock'}
+                      {isConfirming ? tr('upload.updatingStock') : tr('upload.confirmUpdateStock')}
                       <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
                     </Button>
                   )}
@@ -1166,9 +1177,9 @@ export default function UploadInvoicePage() {
                   <button
                     type="button"
                     onClick={() => setShowRawOcr((prev) => !prev)}
-                    className="cursor-pointer text-sm font-black text-[#111111] underline-offset-2 hover:underline"
+                    className="cursor-pointer text-sm font-black text-ink underline-offset-2 hover:underline"
                   >
-                    {showRawOcr ? 'Hide raw OCR text' : 'Show raw OCR text'}
+                    {showRawOcr ? tr('upload.hideRawOcr') : tr('upload.showRawOcr')}
                   </button>
                   <Button
                     variant="outline"
@@ -1184,11 +1195,11 @@ export default function UploadInvoicePage() {
                     }}
                   >
                     <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-                    {copiedTranscript ? 'Copied' : 'Copy text'}
+                    {copiedTranscript ? tr('upload.copied') : tr('upload.copyText')}
                   </Button>
                 </div>
                 {showRawOcr && (
-                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F5F6F1] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+                  <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-card p-4 font-mono text-xs leading-relaxed text-ink">
                     {ocrResult.ocrText}
                   </pre>
                 )}
@@ -1204,43 +1215,43 @@ export default function UploadInvoicePage() {
             <IconCircle icon={Check} size="lg" className="mx-auto" />
             <div className="mx-auto mt-4 w-fit rounded-xl bg-brand-yellow-soft px-4 py-1.5 text-sm font-bold text-ink">
               {stockChanges.length > 0
-                ? 'Stock updated.'
+                ? tr('upload.stockUpdatedPill')
                 : ocrResult
-                ? 'OCR extraction complete.'
-                : 'Invoice uploaded.'}
+                ? tr('upload.ocrCompletePill')
+                : tr('upload.invoiceUploadedPill')}
             </div>
             <h2 className="mt-3 text-3xl font-black text-ink">
               {stockChanges.length > 0
-                ? 'All set! Your inventory is up to date.'
+                ? tr('upload.doneStockTitle')
                 : ocrResult
-                ? 'Extracted text from your invoice'
-                : 'Your bill has been saved.'}
+                ? tr('upload.doneOcrTitle')
+                : tr('upload.doneSavedTitle')}
             </h2>
             <p className="mt-1.5 text-sm text-muted">
               {stockChanges.length > 0
-                ? `Invoice ${draft?.invoiceNumber || ''} was saved and your stock counts were updated safely.`
+                ? tr('upload.doneStockDesc', { number: draft?.invoiceNumber || '' })
                 : ocrResult
-                ? `${ocrResult.filename} was processed using the ${ocrResult.modelMode} OCR engine.`
+                ? tr('upload.doneOcrDesc', { file: ocrResult.filename, mode: ocrResult.modelMode })
                 : uploadedFile?.originalName
-                ? `${uploadedFile.originalName} is saved safely. Extracted items will appear once processed.`
-                : 'Your invoice details were submitted.'}
+                ? tr('upload.doneSavedDesc', { file: uploadedFile.originalName })
+                : tr('upload.doneFallbackDesc')}
             </p>
 
             {displayPreviewUrl && !uploadedFileName.toLowerCase().endsWith('.pdf') && stockChanges.length === 0 && (
               <div className="mx-auto mt-5 max-w-sm overflow-hidden rounded-2xl border border-border bg-surface p-2">
                 <img
                   src={displayPreviewUrl}
-                  alt="Uploaded bill"
+                  alt={tr('upload.billSummary')}
                   className="max-h-56 w-full rounded-xl object-contain"
                 />
               </div>
             )}
 
             {ocrResult && (
-              <div className="mt-6 rounded-2xl border border-[#E4E4DF] bg-white p-4 text-left">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4DF] pb-3">
+              <div className="mt-6 rounded-2xl border border-border bg-surface p-4 text-left">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-black text-[#111111]">OCR Transcript</span>
+                    <span className="text-sm font-black text-ink">{tr('upload.ocrTranscript')}</span>
                     <Pill variant="yellow" size="sm">
                       {ocrResult.modelMode}
                     </Pill>
@@ -1261,16 +1272,16 @@ export default function UploadInvoicePage() {
                     disabled={!ocrResult.transcript}
                   >
                     <Copy className="h-3.5 w-3.5" strokeWidth={2} />
-                    {copiedTranscript ? 'Copied' : 'Copy text'}
+                    {copiedTranscript ? tr('upload.copied') : tr('upload.copyText')}
                   </Button>
                 </div>
                 {ocrResult.transcript ? (
-                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#F5F6F1] p-4 font-mono text-xs leading-relaxed text-[#111111]">
+                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-card p-4 font-mono text-xs leading-relaxed text-ink">
                     {ocrResult.transcript}
                   </pre>
                 ) : (
-                  <p className="rounded-xl bg-[#F5F6F1] p-4 text-sm text-[#666666]">
-                    No text was detected in this image. Try uploading a clearer photo.
+                  <p className="rounded-xl bg-card p-4 text-sm text-muted">
+                    {tr('upload.noTextDetected')}
                   </p>
                 )}
               </div>
@@ -1298,14 +1309,14 @@ export default function UploadInvoicePage() {
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Button variant="primary" size="lg" onClick={() => navigate('/dashboard')}>
                 <LayoutDashboard className="h-4 w-4" strokeWidth={2.2} />
-                Go to Dashboard
+                {tr('upload.goToDashboard')}
               </Button>
               <Button variant="secondary" size="lg" onClick={() => navigate('/stock')}>
                 <Package className="h-4 w-4" strokeWidth={2.2} />
-                View stock
+                {tr('upload.viewStock')}
               </Button>
               <Button variant="outline" size="lg" onClick={resetAll}>
-                Upload another bill
+                {tr('upload.uploadAnother')}
               </Button>
             </div>
           </div>

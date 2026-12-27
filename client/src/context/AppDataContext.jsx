@@ -26,6 +26,19 @@ import {
   updateSupplier,
 } from '../services/api';
 import { useAuth } from './AuthContext';
+import { createTranslator, TRANSLATIONS } from '../i18n/translations';
+
+const LANG_STORAGE_KEY = 'udyamos_lang';
+
+function readStoredLang() {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved && TRANSLATIONS[saved]) return saved;
+  } catch {
+    return 'en';
+  }
+  return 'en';
+}
 
 const AppDataContext = createContext(null);
 
@@ -43,9 +56,26 @@ export function AppDataProvider({ children }) {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [lang, setLang] = useState('en');
+  const [lang, setLangState] = useState(readStoredLang);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+
+  const tr = useMemo(() => createTranslator(lang), [lang]);
+
+  const setLang = useCallback((nextLang) => {
+    const safe = TRANSLATIONS[nextLang] ? nextLang : 'en';
+    setLangState(safe);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, safe);
+    } catch {
+      undefined;
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = tr('meta.title');
+  }, [lang, tr]);
 
   const showToast = useCallback((message, tone = 'success') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -68,11 +98,11 @@ export function AppDataProvider({ children }) {
       setSalesToday(state.salesToday);
     } catch (err) {
       console.warn('[UdyamOS] Data refresh failed:', err);
-      setError('Something went wrong. Please try again.');
+      setError(tr('common.genericError'));
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
@@ -93,7 +123,7 @@ export function AppDataProvider({ children }) {
       .catch((err) => {
         if (!active) return;
         console.warn('[UdyamOS] Initial load failed:', err);
-        setError('Something went wrong. Please try again.');
+        setError(tr('common.genericError'));
       })
       .finally(() => {
         if (active) setHasLoaded(true);
@@ -103,7 +133,7 @@ export function AppDataProvider({ children }) {
       active = false;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, tr]);
 
   const isLoading = isRefreshing || (isAuthenticated && !hasLoaded);
 
@@ -118,10 +148,10 @@ export function AppDataProvider({ children }) {
       if (invRes.status === 'fulfilled') setInvoices(invRes.value);
       if (stkRes.status === 'fulfilled') setStock(stkRes.value);
       if (budRes.status === 'fulfilled') setBudget(budRes.value);
-      showToast('Stock updated.');
+      showToast(tr('toasts.stockUpdated'));
       return res;
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const submitInvoice = useCallback(
@@ -143,19 +173,19 @@ export function AppDataProvider({ children }) {
         showToast(
           res.verification?.requiresOwnerReview
             ? res.autoCreatedPo
-              ? `PO ${res.autoCreatedPo.poNumber} accepted on the go; invoice flagged for review.`
-              : 'Invoice saved and flagged for owner review.'
+              ? tr('toasts.poAcceptedFlagged', { poNumber: res.autoCreatedPo.poNumber })
+              : tr('toasts.invoiceFlagged')
             : res.autoCreatedPo
-            ? `PO ${res.autoCreatedPo.poNumber} accepted & invoice verified.`
-            : 'Invoice verified and saved.'
+            ? tr('toasts.poAcceptedVerified', { poNumber: res.autoCreatedPo.poNumber })
+            : tr('toasts.invoiceVerified')
         );
         return res;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const saveStockEntry = useCallback(
@@ -165,15 +195,15 @@ export function AppDataProvider({ children }) {
         const list = await getStock();
         setStock(list);
         showToast(
-          payload.entryType === 'opening' ? 'Opening stock saved.' : 'Purchase added to stock.'
+          payload.entryType === 'opening' ? tr('toasts.openingSaved') : tr('toasts.purchaseAdded')
         );
         return saved;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const decideInvoice = useCallback(
@@ -190,15 +220,15 @@ export function AppDataProvider({ children }) {
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
         const isApprove = decision === 'PAID' || decision === 'approve';
         showToast(
-          isApprove ? 'Invoice approved and budget reserved.' : 'Invoice rejected.'
+          isApprove ? tr('toasts.invoiceApproved') : tr('toasts.invoiceRejected')
         );
         return updated;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const handlePaymentAction = useCallback(
@@ -219,14 +249,14 @@ export function AppDataProvider({ children }) {
         if (invRes.status === 'fulfilled') setInvoices(invRes.value);
         if (payRes.status === 'fulfilled') setPayments(payRes.value);
         if (budRes.status === 'fulfilled') setBudget(budRes.value);
-        showToast(`Payment ${action}d.`);
+        showToast(tr('toasts.paymentActioned', { action }));
         return updated;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const executeMockPaymentAction = useCallback(
@@ -246,27 +276,27 @@ export function AppDataProvider({ children }) {
 
         if (res.attempt?.status === 'success') {
           if (res.emailResult?.sent) {
-            showToast(`Mock payment confirmed! Slip emailed to ${res.emailResult.recipient}.`);
+            showToast(tr('toasts.mockPayEmailed', { recipient: res.emailResult.recipient }));
           } else {
             showToast(
-              `Mock payment confirmed, but email was not sent: ${
-                res.emailResult?.error || 'check SMTP configuration'
-              }`,
+              tr('toasts.mockPayNoEmail', {
+                error: res.emailResult?.error || tr('invoices.checkSmtp'),
+              }),
               'error'
             );
           }
         } else if (res.attempt?.status === 'failed') {
-          showToast('Mock payment failed and budget reservation released.', 'error');
+          showToast(tr('toasts.mockPayFailed'), 'error');
         } else {
-          showToast('Payment outcome is unknown — reconcile before retrying.', 'error');
+          showToast(tr('toasts.paymentUnknown'), 'error');
         }
         return res;
       } catch (err) {
-        showToast(err?.message || 'Payment execution failed.', 'error');
+        showToast(err?.message || tr('toasts.paymentExecFailed'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const approveAndPayInvoice = useCallback(
@@ -274,11 +304,11 @@ export function AppDataProvider({ children }) {
       const updatedInv = await decideInvoice(invoiceId, 'approve', options);
       const paymentId = updatedInv?.payment?.id;
       if (!paymentId) {
-        throw new Error('Payment record was not created after approval.');
+        throw new Error(tr('toasts.paymentExecFailed'));
       }
       return executeMockPaymentAction(paymentId, options);
     },
-    [decideInvoice, executeMockPaymentAction]
+    [decideInvoice, executeMockPaymentAction, tr]
   );
 
   const reconcileAttemptAction = useCallback(
@@ -302,16 +332,16 @@ export function AppDataProvider({ children }) {
         if (poRes.status === 'fulfilled') setPurchaseOrders(poRes.value);
         showToast(
           resolvedStatus === 'success'
-            ? 'Attempt reconciled as paid.'
-            : 'Attempt reconciled as failed and budget released.'
+            ? tr('toasts.reconciledPaid')
+            : tr('toasts.reconciledFailed')
         );
         return res;
       } catch (err) {
-        showToast(err?.message || 'Could not reconcile attempt.', 'error');
+        showToast(err?.message || tr('toasts.reconcileFailed'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const resendPaymentSlip = useCallback(
@@ -322,19 +352,19 @@ export function AppDataProvider({ children }) {
         setPayments(list);
         showToast(
           res.emailResult?.sent
-            ? `Payment slip emailed to ${res.emailResult.recipient}.`
-            : res.emailResult?.error || 'Could not send payment slip email.',
+            ? tr('toasts.slipEmailed', { recipient: res.emailResult.recipient })
+            : res.emailResult?.error || tr('toasts.slipEmailFailed'),
           res.emailResult?.sent ? 'success' : 'error'
         );
         return res;
       } catch (err) {
         const list = await getPayments().catch(() => null);
         if (list) setPayments(list);
-        showToast(err?.message || 'Could not send payment slip email.', 'error');
+        showToast(err?.message || tr('toasts.slipEmailFailed'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const saveSupplier = useCallback(
@@ -343,14 +373,14 @@ export function AppDataProvider({ children }) {
         const created = await createSupplier(data);
         const list = await getSuppliers();
         setSuppliers(list);
-        showToast('Supplier saved.');
+        showToast(tr('toasts.supplierSaved'));
         return created;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const editSupplier = useCallback(
@@ -359,14 +389,14 @@ export function AppDataProvider({ children }) {
         const updated = await updateSupplier(supplierId, data);
         const list = await getSuppliers();
         setSuppliers(list);
-        showToast('Supplier details updated.');
+        showToast(tr('toasts.supplierUpdated'));
         return updated;
       } catch (err) {
-        showToast(err?.message || 'Could not update supplier.', 'error');
+        showToast(err?.message || tr('toasts.supplierUpdateFailed'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const removeSupplier = useCallback(
@@ -375,14 +405,14 @@ export function AppDataProvider({ children }) {
         const res = await deleteSupplier(supplierId);
         const list = await getSuppliers();
         setSuppliers(list);
-        showToast('Supplier deleted.');
+        showToast(tr('toasts.supplierDeleted'));
         return res;
       } catch (err) {
-        showToast(err?.message || 'Could not delete supplier.', 'error');
+        showToast(err?.message || tr('toasts.supplierDeleteFailed'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const reviewBankChange = useCallback(
@@ -396,16 +426,16 @@ export function AppDataProvider({ children }) {
         setSuppliers(list);
         showToast(
           decision === 'verified'
-            ? 'Supplier bank details verified.'
-            : 'Pending bank change rejected.'
+            ? tr('toasts.bankVerified')
+            : tr('toasts.bankRejected')
         );
         return updated;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const savePo = useCallback(
@@ -414,14 +444,14 @@ export function AppDataProvider({ children }) {
         const created = await createPurchaseOrder(data);
         const list = await getPurchaseOrders();
         setPurchaseOrders(list);
-        showToast('Purchase order saved.');
+        showToast(tr('toasts.poSaved'));
         return created;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const saveBudgetLimit = useCallback(
@@ -429,14 +459,14 @@ export function AppDataProvider({ children }) {
       try {
         const updated = await updateBudget(limit);
         setBudget(updated);
-        showToast('Weekly limit updated.');
+        showToast(tr('toasts.budgetUpdated'));
         return updated;
       } catch (err) {
-        showToast(err?.message || 'Something went wrong. Please try again.', 'error');
+        showToast(err?.message || tr('common.genericError'), 'error');
         throw err;
       }
     },
-    [showToast]
+    [showToast, tr]
   );
 
   const ask = useCallback(async (question) => askAssistant(question), []);
@@ -467,6 +497,7 @@ export function AppDataProvider({ children }) {
       error,
       lang,
       setLang,
+      tr,
       toast,
       showToast,
       refreshAll,
@@ -501,6 +532,8 @@ export function AppDataProvider({ children }) {
       isLoading,
       error,
       lang,
+      setLang,
+      tr,
       toast,
       showToast,
       refreshAll,

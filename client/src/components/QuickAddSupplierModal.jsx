@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Building2 } from 'lucide-react';
 import Button from './ui/Button';
 import { maskAccount } from '../utils/format';
+import { useAppData } from '../context/AppDataContext';
 
 export default function QuickAddSupplierModal({
   isOpen,
@@ -12,6 +13,7 @@ export default function QuickAddSupplierModal({
   initialName = '',
   initialBankDetails = null,
 }) {
+  const { tr } = useAppData();
   const isEditing = Boolean(supplier?.id);
 
   const [form, setForm] = useState(() => ({
@@ -44,7 +46,7 @@ export default function QuickAddSupplierModal({
     setFormError('');
 
     if (!form.name.trim() || !form.email.trim()) {
-      setFormError('Supplier name and billing email are required.');
+      setFormError(tr('quickSupplier.errRequired'));
       return;
     }
 
@@ -55,7 +57,7 @@ export default function QuickAddSupplierModal({
         !form.accountNumber.trim() ||
         !form.ifscCode.trim()
       ) {
-        setFormError('Please fill all required supplier and payee bank fields.');
+        setFormError(tr('quickSupplier.errBankRequired'));
         return;
       }
     }
@@ -102,7 +104,7 @@ export default function QuickAddSupplierModal({
       onCreated?.(saved);
       onClose?.();
     } catch (err) {
-      setFormError(err?.message || 'Could not save supplier.');
+      setFormError(err?.message || tr('quickSupplier.errSave'));
     } finally {
       setIsSaving(false);
     }
@@ -114,7 +116,11 @@ export default function QuickAddSupplierModal({
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface"
         role="dialog"
         aria-modal="true"
-        aria-label={isEditing ? 'Edit Supplier' : 'Add New Supplier'}
+        aria-label={
+          isEditing
+            ? tr('quickSupplier.editTitle', { name: supplier.name })
+            : tr('quickSupplier.addTitle')
+        }
       >
         <div className="flex items-center justify-between border-b border-border bg-card px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -123,12 +129,12 @@ export default function QuickAddSupplierModal({
             </span>
             <div>
               <h3 className="text-base font-black text-ink">
-                {isEditing ? `Edit Supplier · ${supplier.name}` : 'Add Supplier on the Go'}
+                {isEditing
+                  ? tr('quickSupplier.editTitle', { name: supplier.name })
+                  : tr('quickSupplier.addTitle')}
               </h3>
               <p className="text-xs text-muted">
-                {isEditing
-                  ? 'Update supplier profile, active status, or payee bank details.'
-                  : 'Saved directly to your suppliers and selected for this invoice.'}
+                {isEditing ? tr('quickSupplier.editSub') : tr('quickSupplier.addSub')}
               </p>
             </div>
           </div>
@@ -136,7 +142,7 @@ export default function QuickAddSupplierModal({
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-brand-yellow hover:text-brand-black"
-            aria-label="Close"
+            aria-label={tr('common.close')}
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
@@ -151,11 +157,11 @@ export default function QuickAddSupplierModal({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-muted">
-              Supplier Business Name *
+              {tr('quickSupplier.nameLabel')}
             </label>
             <input
               required
-              placeholder="e.g. Zylker Electronics Hub"
+              placeholder={tr('quickSupplier.namePlaceholder')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
@@ -164,7 +170,9 @@ export default function QuickAddSupplierModal({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-muted">Billing Email *</label>
+              <label className="mb-1 block text-xs font-bold text-muted">
+                {tr('quickSupplier.emailLabel')}
+              </label>
               <input
                 required
                 type="email"
@@ -175,7 +183,9 @@ export default function QuickAddSupplierModal({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-muted">10-Digit Phone</label>
+              <label className="mb-1 block text-xs font-bold text-muted">
+                {tr('quickSupplier.phoneLabel')}
+              </label>
               <input
                 placeholder="9876543210"
                 maxLength={10}
@@ -188,18 +198,22 @@ export default function QuickAddSupplierModal({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-bold text-muted">City</label>
+              <label className="mb-1 block text-xs font-bold text-muted">
+                {tr('quickSupplier.cityLabel')}
+              </label>
               <input
-                placeholder="City (optional)"
+                placeholder={tr('quickSupplier.cityPlaceholder')}
                 value={form.city}
                 onChange={(e) => setForm({ ...form, city: e.target.value })}
                 className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-muted">GSTIN</label>
+              <label className="mb-1 block text-xs font-bold text-muted">
+                {tr('quickSupplier.gstinLabel')}
+              </label>
               <input
-                placeholder="GSTIN (optional)"
+                placeholder={tr('quickSupplier.gstinPlaceholder')}
                 value={form.gstin}
                 onChange={(e) => setForm({ ...form, gstin: e.target.value })}
                 className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm uppercase text-ink focus:border-ink focus:bg-surface focus:outline-none"
@@ -215,14 +229,14 @@ export default function QuickAddSupplierModal({
                 onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                 className="h-4 w-4 accent-[#111111]"
               />
-              Supplier is active (uncheck to deactivate without deleting history)
+              {tr('quickSupplier.activeLabel')}
             </label>
           )}
 
           <div className="border-t border-border pt-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-black uppercase tracking-wider text-muted">
-                Supplier Bank / Payee Details (Mock)
+                {tr('quickSupplier.bankSectionTitle')}
               </p>
               {isEditing && (
                 <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-ink">
@@ -234,14 +248,14 @@ export default function QuickAddSupplierModal({
                     }
                     className="h-3.5 w-3.5 accent-[#111111]"
                   />
-                  Update bank details
+                  {tr('quickSupplier.updateBankLabel')}
                 </label>
               )}
             </div>
 
             {isEditing && !form.updateBankDetails && (
               <div className="mt-2 rounded-xl border border-border bg-card p-3 text-xs text-muted">
-                Current on file:{' '}
+                {tr('quickSupplier.currentOnFile')}{' '}
                 <span className="font-bold text-ink">
                   {supplier.bankName || '—'} · {maskAccount(supplier.accountNumber)} ·{' '}
                   {supplier.ifsc || '—'}
@@ -254,11 +268,11 @@ export default function QuickAddSupplierModal({
             <div className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-bold text-muted">
-                  Account Holder / Beneficiary Name *
+                  {tr('quickSupplier.holderLabel')}
                 </label>
                 <input
                   required
-                  placeholder="Beneficiary name"
+                  placeholder={tr('quickSupplier.holderPlaceholder')}
                   value={form.accountHolderName}
                   onChange={(e) =>
                     setForm({ ...form, accountHolderName: e.target.value })
@@ -269,10 +283,12 @@ export default function QuickAddSupplierModal({
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-muted">Bank Name *</label>
+                  <label className="mb-1 block text-xs font-bold text-muted">
+                    {tr('quickSupplier.bankLabel')}
+                  </label>
                   <input
                     required
-                    placeholder="e.g. HDFC Bank"
+                    placeholder={tr('quickSupplier.bankPlaceholder')}
                     value={form.bankName}
                     onChange={(e) => setForm({ ...form, bankName: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
@@ -280,12 +296,14 @@ export default function QuickAddSupplierModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-muted">
-                    Account Number *
+                    {tr('quickSupplier.accountLabel')}
                   </label>
                   <input
                     required
                     placeholder={
-                      isEditing ? 'Enter full account number' : 'Min 4 digits'
+                      isEditing
+                        ? tr('quickSupplier.accountPlaceholderEdit')
+                        : tr('quickSupplier.accountPlaceholderNew')
                     }
                     value={form.accountNumber}
                     onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
@@ -296,19 +314,23 @@ export default function QuickAddSupplierModal({
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-muted">IFSC Code *</label>
+                  <label className="mb-1 block text-xs font-bold text-muted">
+                    {tr('quickSupplier.ifscLabel')}
+                  </label>
                   <input
                     required
-                    placeholder="e.g. HDFC0001234"
+                    placeholder={tr('quickSupplier.ifscPlaceholder')}
                     value={form.ifscCode}
                     onChange={(e) => setForm({ ...form, ifscCode: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm uppercase text-ink focus:border-ink focus:bg-surface focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-muted">UPI ID</label>
+                  <label className="mb-1 block text-xs font-bold text-muted">
+                    {tr('quickSupplier.upiLabel')}
+                  </label>
                   <input
-                    placeholder="UPI ID (optional)"
+                    placeholder={tr('quickSupplier.upiPlaceholder')}
                     value={form.upiId}
                     onChange={(e) => setForm({ ...form, upiId: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-card px-3 text-sm text-ink focus:border-ink focus:bg-surface focus:outline-none"
@@ -323,23 +345,21 @@ export default function QuickAddSupplierModal({
                   onChange={(e) => setForm({ ...form, markVerified: e.target.checked })}
                   className="h-4 w-4 accent-[#111111]"
                 />
-                {isEditing
-                  ? 'Verify updated bank details immediately'
-                  : 'Mark supplier & payee bank details as verified now'}
+                {isEditing ? tr('quickSupplier.verifyNowEdit') : tr('quickSupplier.verifyNowNew')}
               </label>
             </div>
           )}
 
           <div className="flex justify-end gap-2 border-t border-border pt-3">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              {tr('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={isSaving}>
               {isSaving
-                ? 'Saving...'
+                ? tr('common.saving')
                 : isEditing
-                ? 'Save Changes'
-                : 'Save & Select Supplier'}
+                ? tr('quickSupplier.saveChanges')
+                : tr('quickSupplier.saveSelect')}
             </Button>
           </div>
         </form>
