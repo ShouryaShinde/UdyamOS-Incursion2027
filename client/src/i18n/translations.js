@@ -1,14 +1,20 @@
 import en from './en';
 import hi from './hi';
 import mr from './mr';
+import bn from './bn';
+import ta from './ta';
+import te from './te';
 
 export const LANGUAGES = [
-  { code: 'en', label: 'EN', fullName: 'English', locale: 'en-IN', speechLang: 'en-IN' },
-  { code: 'hi', label: 'हिं', fullName: 'हिंदी', locale: 'hi-IN', speechLang: 'hi-IN' },
-  { code: 'mr', label: 'मरा', fullName: 'मराठी', locale: 'mr-IN', speechLang: 'mr-IN' },
+  { code: 'en', label: 'EN', fullName: 'English', englishName: 'English', locale: 'en-IN', speechLang: 'en-IN' },
+  { code: 'hi', label: 'हिं', fullName: 'हिंदी', englishName: 'Hindi', locale: 'hi-IN', speechLang: 'hi-IN' },
+  { code: 'mr', label: 'मरा', fullName: 'मराठी', englishName: 'Marathi', locale: 'mr-IN', speechLang: 'mr-IN' },
+  { code: 'bn', label: 'বাং', fullName: 'বাংলা', englishName: 'Bengali', locale: 'bn-IN', speechLang: 'bn-IN' },
+  { code: 'ta', label: 'தமி', fullName: 'தமிழ்', englishName: 'Tamil', locale: 'ta-IN', speechLang: 'ta-IN' },
+  { code: 'te', label: 'తెలు', fullName: 'తెలుగు', englishName: 'Telugu', locale: 'te-IN', speechLang: 'te-IN' },
 ];
 
-export const TRANSLATIONS = { en, hi, mr };
+export const TRANSLATIONS = { en, hi, mr, bn, ta, te };
 
 export function getLanguageMeta(code) {
   return LANGUAGES.find((item) => item.code === code) || LANGUAGES[0];
