@@ -842,7 +842,10 @@ export async function extractInvoiceOCR(file) {
       transcript: ocrText,
       ocrText,
       structuredData: res.data?.structuredData || null,
+      fileHash: res.data?.fileHash || null,
+      invoiceImageKey: res.data?.invoiceImageKey || res.data?.invoiceImageUrl || null,
       invoiceImageUrl: res.data?.invoiceImageUrl || null,
+      invoicePreviewUrl: res.data?.invoicePreviewUrl || null,
     };
   } catch (err) {
     logApiError('POST /ocr/extract', err);

@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import fs from "fs";
 import Invoice from "../models/Invoice.js";
 import Payment from "../models/Payment.js";
 import Product from "../models/Product.js";
@@ -9,6 +8,12 @@ import Supplier from "../models/Supplier.js";
 import { recordAuditLog } from "../services/auditService.js";
 import { releaseBudgetAtomic, reserveBudgetAtomic } from "../services/budgetService.js";
 import { extractInvoiceText } from "../services/ocrService.js";
+import {
+    attachSignedUrlToInvoice,
+    attachSignedUrlsToInvoices,
+    getInvoicePresignedUrl,
+    uploadInvoiceToS3
+} from "../services/s3Service.js";
 import { generateNextOrderNumber } from "./purchaseOrderController.js";
 import {
     runVerificationEngine,
@@ -426,9 +431,11 @@ export const createInvoice = asyncHandler(async (req, res) => {
         { path: "purchaseOrderId", select: "orderNumber subtotalPaise taxRatePercent taxAmountPaise totalAmountPaise orderStatus" }
     ]);
 
+    const invoiceWithSignedUrl = await attachSignedUrlToInvoice(result.invoice);
+
     res.status(201).json({
         success: true,
-        invoice: result.invoice,
+        invoice: invoiceWithSignedUrl,
         payment: result.payment ? sanitizePayment(result.payment) : null,
         autoCreatedPo: result.autoCreatedPo || null,
         verification
@@ -449,10 +456,12 @@ export const listInvoices = asyncHandler(async (req, res) => {
         .populate("purchaseOrderId", "orderNumber subtotalPaise taxRatePercent taxAmountPaise totalAmountPaise orderStatus")
         .sort({ createdAt: -1 });
 
+    const invoicesWithSignedUrls = await attachSignedUrlsToInvoices(invoices);
+
     res.status(200).json({
         success: true,
-        count: invoices.length,
-        invoices
+        count: invoicesWithSignedUrls.length,
+        invoices: invoicesWithSignedUrls
     });
 });
 
@@ -466,12 +475,41 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
         throw new AppError(404, "Invoice not found");
     }
 
-    const payment = await Payment.findOne({ invoiceId: invoice._id, shopOwnerId });
+    const [payment, invoiceWithSignedUrl] = await Promise.all([
+        Payment.findOne({ invoiceId: invoice._id, shopOwnerId }),
+        attachSignedUrlToInvoice(invoice)
+    ]);
 
     res.status(200).json({
         success: true,
-        invoice,
+        invoice: invoiceWithSignedUrl,
         payment: payment ? sanitizePayment(payment) : null
+    });
+});
+
+export const getInvoiceImageUrl = asyncHandler(async (req, res) => {
+    const invoice = await Invoice.findOne({
+        _id: req.params.id,
+        shopOwnerId: req.user._id
+    }).select("invoiceImageUrl");
+
+    if (!invoice) {
+        throw new AppError(404, "Invoice not found");
+    }
+
+    if (!invoice.invoiceImageUrl) {
+        throw new AppError(404, "This invoice does not have an uploaded file.");
+    }
+
+    const signedUrl = await getInvoicePresignedUrl(invoice.invoiceImageUrl);
+    if (!signedUrl) {
+        throw new AppError(503, "Could not generate presigned URL for invoice image.");
+    }
+
+    res.status(200).json({
+        success: true,
+        key: invoice.invoiceImageUrl,
+        signedUrl
     });
 });
 
@@ -768,24 +806,38 @@ export const uploadInvoiceFile = asyncHandler(async (req, res) => {
     let ocrMode = null;
 
     if (req.file) {
-        const fileBuffer = fs.readFileSync(req.file.path);
+        if (!Buffer.isBuffer(req.file.buffer)) {
+            throw new AppError(400, "Uploaded file buffer is missing.");
+        }
+
+        const fileBuffer = req.file.buffer;
         fileHash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
-        const publicPath = `/uploads/${req.file.filename}`;
-        const origin = `${req.protocol}://${req.get("host")}`;
+
+        const s3Upload = await uploadInvoiceToS3({
+            buffer: fileBuffer,
+            mimetype: req.file.mimetype,
+            originalname: req.file.originalname,
+            shopOwnerId
+        });
 
         fileInfo = {
-            filename: req.file.filename,
+            key: s3Upload.key,
+            filename: s3Upload.key,
             originalName: req.file.originalname,
             mimeType: req.file.mimetype,
             size: req.file.size,
-            path: publicPath,
-            url: `${origin}${publicPath}`
+            path: s3Upload.key,
+            url: s3Upload.signedUrl
         };
 
         const isImage = ["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype);
         if (isImage) {
             try {
-                const ocrResult = await extractInvoiceText(req.file.path);
+                const ocrResult = await extractInvoiceText({
+                    buffer: fileBuffer,
+                    filename: req.file.originalname,
+                    mimetype: req.file.mimetype
+                });
                 transcript = ocrResult.transcript || null;
                 ocrMode = ocrResult.modelMode || null;
                 ocrStatus = transcript ? "completed" : "empty";

@@ -62,6 +62,7 @@ export default function UploadInvoicePage() {
   const [copiedTranscript, setCopiedTranscript] = useState(false);
   const [showRawOcr, setShowRawOcr] = useState(false);
   const [invoiceImageUrl, setInvoiceImageUrl] = useState(null);
+  const [fileHash, setFileHash] = useState(null);
   const [extractedInvoiceNumber, setExtractedInvoiceNumber] = useState('');
   const [extractedSupplierName, setExtractedSupplierName] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -94,6 +95,7 @@ export default function UploadInvoicePage() {
     setCopiedTranscript(false);
     setShowRawOcr(false);
     setInvoiceImageUrl(null);
+    setFileHash(null);
     setExtractedInvoiceNumber('');
     setExtractedSupplierName('');
     setInvoiceDate(new Date().toISOString().slice(0, 10));
@@ -119,6 +121,7 @@ export default function UploadInvoicePage() {
     setCopiedTranscript(false);
     setShowRawOcr(false);
     setInvoiceImageUrl(null);
+    setFileHash(null);
     setIncludeExtractedBankDetails(false);
     setIsReading(true);
     setStep(2);
@@ -138,9 +141,10 @@ export default function UploadInvoicePage() {
         const res = await extractInvoiceOCR(file);
         setOcrResult(res);
         setInvoiceImageUrl(res.invoiceImageUrl || null);
+        setFileHash(res.fileHash || null);
         setUploadedFile({
           originalName: res.filename || file.name,
-          url: res.invoiceImageUrl || null,
+          url: res.invoicePreviewUrl || res.invoiceImageUrl || null,
         });
 
         const sd = res.structuredData;
@@ -416,6 +420,7 @@ export default function UploadInvoicePage() {
             }
           : {}),
         invoiceImageUrl: invoiceImageUrl || uploadedFile?.url || null,
+        ...(fileHash ? { fileHash } : {}),
         extractedData: ocrResult?.structuredData || null,
         ...(bankDetailsToSend ? { extractedBankDetails: bankDetailsToSend } : {}),
       });
@@ -427,7 +432,13 @@ export default function UploadInvoicePage() {
     }
   };
 
-  const displayPreviewUrl = invoiceImageUrl ? resolveAssetUrl(invoiceImageUrl) : previewUrl;
+  const displayPreviewUrl =
+    ocrResult?.invoicePreviewUrl ||
+    previewUrl ||
+    (invoiceImageUrl &&
+    (invoiceImageUrl.startsWith('/uploads/') || /^https?:\/\//i.test(invoiceImageUrl))
+      ? resolveAssetUrl(invoiceImageUrl)
+      : '');
 
   const unresolvedCount = lines.filter((l) => !l.resolved && !l.skipped).length;
   const activeSubtotal = lines

@@ -47,7 +47,7 @@
   3. Fixed `server/models/Invoice.js`: renamed `matchSatus` to `matchStatus`, added `fileHash` + non-unique lookup index, added `"failed"` to `paymentStatus` enum, added `dueDate >= invoiceDate` validation, trimmed `invoiceNumber`, and added `{ shopOwnerId: 1, createdAt: -1 }` index.
   4. Added minor schema polish & query indexes to `Supplier.js`, `PurchaseOrder.js`, `Payment.js`, `PaymentAttempt.js`, and `AuditLog.js`.
 - **Remaining Open Integration Item:**
-  - AWS S3 upload is intentionally out of scope (invoices are currently stored locally in `server/uploads/` and served at `/uploads`). Structured Groq Cloud LLM extraction (`openai/gpt-oss-20b`) is wired into `POST /api/ocr/extract` and `UploadInvoicePage.jsx`.
+  - All core backend/frontend integrations (including AWS S3 invoice image storage with presigned GET URLs and Groq Cloud `openai/gpt-oss-20b` extraction) are wired and ready for runtime verification.
 
 ---
 
@@ -287,3 +287,15 @@
   - Extended `client/src/components/QuickAddSupplierModal.jsx` to support editing existing suppliers (profile fields, active toggle, and opt-in bank detail replacement with optional immediate verification) and wired Edit/Delete controls (with inline confirmation and `Inactive` badge) into `client/src/components/MasterDataDrawer.jsx` and `client/src/pages/InvoicesPage.jsx`.
   - Verified backend routes & `AuditLog` validation (`SUPPLIER_CRUD_BACKEND_CHECKS_PASSED`), `vite build` (`dist/assets/index-DUvNmMqP.js`, 1.70s), and `eslint client/src` (`0` errors).
 - **Next Suggested Action:** Restart `node server.js` and test editing or deleting a supplier in the **Suppliers & Payee Details** drawer.
+
+### Entry #24 — 2026-12-27
+- **Prompt Summary:** Configure AWS S3 bucket invoice image storage after Multer `memoryStorage` upload, storing the S3 image key in MongoDB (`invoiceImageUrl`) and returning presigned URLs for viewing.
+- **Operations Performed:**
+  - Created `server/services/s3Service.js` using `s3` (`server/config/s3config.js`) and `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (`uploadInvoiceToS3`, `buildInvoiceS3Key`, `getInvoicePresignedUrl`, `attachSignedUrlToInvoice`, `attachSignedUrlsToInvoices`, `deleteInvoiceFromS3`). Object keys follow `invoices/<shopOwnerId>/<timestamp>-<uuid>-<sanitizedFilename>`.
+  - Fixed `server/app.js` where `import { UPLOAD_DIR } from "./middleware/upload.js"` broke after switching `upload.js` to `multer.memoryStorage()`, keeping optional static serving only if a legacy `server/uploads` folder exists.
+  - Updated `server/services/ocrService.js` to send in-memory `req.file.buffer` directly to FastAPI OCR (`extractInvoiceText({ buffer, filename, mimetype })`), switched `server/routes/ocrRoutes.js` to `handleInvoiceUpload`, and updated `server/controllers/ocrController.js` to compute `fileHash`, upload to S3, return the S3 key as `invoiceImageUrl` (`invoiceImageKey`) and a temporary presigned URL as `invoicePreviewUrl`.
+  - Updated `server/controllers/invoiceController.js` (`uploadInvoiceFile` buffer/S3 support, attached `invoiceImageSignedUrl` on `createInvoice`/`listInvoices`/`getInvoiceById` responses while storing the S3 key in MongoDB, plus added `getInvoiceImageUrl` at `GET /api/invoices/:id/image-url` in `server/routes/invoiceRoutes.js`).
+  - Updated `client/src/services/api.js` and `client/src/pages/UploadInvoicePage.jsx` to pass `fileHash` + S3 key `invoiceImageUrl` on save while previewing via `invoicePreviewUrl` (or local blob URL).
+  - Updated `server/.env-example` with `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY`.
+  - Verified with Node assertions (`ALL_S3_INTEGRATION_CHECKS_PASSED` mocking `s3.send` and `fetch`), `vite build` (`dist/assets/index-Jg2MRe8v.js`, 7.00s), and `eslint client/src` (`0` errors).
+- **Next Suggested Action:** Ensure AWS credentials (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` or `~/.aws/credentials`) are available for `AWS_S3_BUCKET` and restart `node server.js` to test uploading an invoice image end-to-end.

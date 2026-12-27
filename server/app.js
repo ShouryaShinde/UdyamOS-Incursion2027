@@ -1,4 +1,7 @@
 import express from "express";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
@@ -15,7 +18,10 @@ import salesRoutes from "./routes/salesRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import assistantRoutes from "./routes/assistantRoutes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorMiddleware.js";
-import { UPLOAD_DIR } from "./middleware/upload.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const LEGACY_UPLOAD_DIR = path.resolve(__dirname, "uploads");
 
 const app = express();
 
@@ -43,16 +49,18 @@ app.use(cors({
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(
-    "/uploads",
-    express.static(UPLOAD_DIR, {
-        dotfiles: "deny",
-        index: false,
-        setHeaders: (res) => {
-            res.setHeader("X-Content-Type-Options", "nosniff");
-        }
-    })
-);
+if (fs.existsSync(LEGACY_UPLOAD_DIR)) {
+    app.use(
+        "/uploads",
+        express.static(LEGACY_UPLOAD_DIR, {
+            dotfiles: "deny",
+            index: false,
+            setHeaders: (res) => {
+                res.setHeader("X-Content-Type-Options", "nosniff");
+            }
+        })
+    );
+}
 if (process.env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
 }

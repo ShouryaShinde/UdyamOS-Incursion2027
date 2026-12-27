@@ -5,6 +5,7 @@ import {
     createInvoice,
     decideInvoice,
     getInvoiceById,
+    getInvoiceImageUrl,
     listInvoices,
     uploadInvoiceFile,
     verifyInvoice
@@ -109,6 +110,7 @@ router.post("/upload", handleInvoiceUpload, uploadInvoiceFile);
 router.post("/", validateBody(createInvoiceSchema), createInvoice);
 router.get("/", validateQuery(listInvoicesQuerySchema), listInvoices);
 router.get("/:id", validateObjectIds("id"), getInvoiceById);
+router.get("/:id/image-url", validateObjectIds("id"), getInvoiceImageUrl);
 router.post(
     "/:id/verify",
     validateObjectIds("id"),
