@@ -1,0 +1,14 @@
+@"
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+.env
+.env.*
+.git/
+.gitignore
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+"@ | Set-Content .\server\ocr-engine\.dockerignore
