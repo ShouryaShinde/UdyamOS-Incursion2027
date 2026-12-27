@@ -10,6 +10,7 @@ import {
 import Button from './ui/Button';
 import IconCircle from './ui/IconCircle';
 import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
 import { downloadPaymentSlipPdf } from '../services/api';
 import {
   downloadReceiptSummary,
@@ -27,6 +28,7 @@ export default function ReceiptModal({
   isSendingEmail = false,
 }) {
   const { user } = useAuth();
+  const { tr } = useAppData();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const { open, mode, invoice } = modalState;
@@ -55,7 +57,7 @@ export default function ReceiptModal({
   const txRef =
     invoice.latestAttempt?.transactionReference ||
     invoice.transactionReference ||
-    'Mock Payment Pending';
+    tr('receipt.txPending');
   const slipEmail = invoice.slipEmail || null;
   const isSettled = invoice.paymentStatus === 'success' || invoice.decision === 'PAID';
 
@@ -74,7 +76,7 @@ export default function ReceiptModal({
     try {
       await downloadPaymentSlipPdf(paymentId, invoice.invoiceNumber || paymentId);
     } catch (err) {
-      setDownloadError(err?.message || 'Could not download PDF slip.');
+      setDownloadError(err?.message || tr('receipt.downloadErr'));
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -90,7 +92,7 @@ export default function ReceiptModal({
         <div className="flex items-center justify-between border-b border-border bg-brand-yellow px-5 py-4 text-brand-black">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.12em]">
-              {mode === 'receipt' ? 'Payment Slip (Mock)' : 'Bill Checks'}
+              {mode === 'receipt' ? tr('receipt.slipTitle') : tr('receipt.checksTitle')}
             </p>
             <h3 className="text-lg font-black text-brand-black">
               {invoice.invoiceNumber}
@@ -100,7 +102,7 @@ export default function ReceiptModal({
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-emphasis text-white"
-            aria-label="Close"
+            aria-label={tr('common.close')}
           >
             <X className="h-4 w-4" strokeWidth={2.2} />
           </button>
@@ -113,7 +115,9 @@ export default function ReceiptModal({
                 <IconCircle icon={CheckCircle2} size="md" />
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                    {isSettled ? 'Paid (Mock)' : invoice.paymentStatus || invoice.decision || 'Approved'}
+                    {isSettled
+                      ? tr('status.paidMock')
+                      : tr(`status.${invoice.paymentStatus}`) || invoice.paymentStatus || invoice.decision || tr('status.approved')}
                   </p>
                   <p className="text-xs font-bold text-ink">{txRef}</p>
                 </div>
@@ -127,10 +131,15 @@ export default function ReceiptModal({
               <div className="mt-3 rounded-xl border border-gold-border bg-brand-yellow-soft px-3.5 py-2.5 text-xs text-ink">
                 <p className="font-bold">
                   {slipEmail.status === 'sent'
-                    ? `Slip emailed to ${slipEmail.recipient} (${slipEmail.transportMode || 'email'})`
+                    ? tr('receipt.emailedMsg', {
+                        recipient: slipEmail.recipient,
+                        mode: slipEmail.transportMode || 'email',
+                      })
                     : slipEmail.status === 'failed'
-                    ? `Slip email failed: ${slipEmail.error || 'unknown error'}`
-                    : 'Slip email not sent yet'}
+                    ? tr('receipt.emailFailedMsg', {
+                        error: slipEmail.error || tr('receipt.unknownError'),
+                      })
+                    : tr('receipt.emailNotSent')}
                 </p>
                 {slipEmail.previewUrl && (
                   <a
@@ -139,7 +148,7 @@ export default function ReceiptModal({
                     rel="noreferrer"
                     className="mt-1 inline-block font-bold underline"
                   >
-                    Open email preview
+                    {tr('receipt.openPreview')}
                   </a>
                 )}
               </div>
@@ -147,37 +156,37 @@ export default function ReceiptModal({
 
             <div className="mt-4 rounded-2xl border border-border bg-card p-3.5 text-xs">
               <p className="text-[11px] font-black uppercase tracking-wider text-muted">
-                Paid From (Shop Owner)
+                {tr('receipt.paidFrom')}
               </p>
               <p className="mt-1 text-sm font-black text-ink">
-                {payer.shopName || payer.accountHolderName || 'Shop Owner'}
+                {payer.shopName || payer.accountHolderName || tr('nav.shopOwner')}
               </p>
               {payer.accountHolderName && payer.accountHolderName !== payer.shopName && (
-                <p className="text-ink">Holder: {payer.accountHolderName}</p>
+                <p className="text-ink">{tr('receipt.holder', { name: payer.accountHolderName })}</p>
               )}
               <p className="mt-0.5 text-muted">
                 {[payer.bankName, maskAccount(payer.accountNumber), payer.ifscCode]
                   .filter((v) => v && v !== '—')
-                  .join(' · ') || 'No shop bank details added yet (edit via Shop Bank)'}
+                  .join(' · ') || tr('receipt.noBankAdded')}
               </p>
               {payer.upiId && <p className="text-muted">UPI: {payer.upiId}</p>}
             </div>
 
             <dl className="mt-4 divide-y divide-border rounded-2xl border border-border bg-surface text-sm">
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">Paid To (Supplier)</dt>
+                <dt className="text-muted">{tr('receipt.paidTo')}</dt>
                 <dd className="font-bold text-ink">
                   {invoice.supplierName || payee.accountHolderName || '—'}
                 </dd>
               </div>
               {invoice.supplierEmail && (
                 <div className="flex justify-between gap-2 px-4 py-3">
-                  <dt className="text-muted">Supplier Email</dt>
+                  <dt className="text-muted">{tr('receipt.supplierEmail')}</dt>
                   <dd className="font-bold text-ink">{invoice.supplierEmail}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">Beneficiary Bank</dt>
+                <dt className="text-muted">{tr('receipt.beneficiaryBank')}</dt>
                 <dd className="font-bold text-ink">
                   {[
                     payee.bankName || invoice.bankName,
@@ -188,20 +197,21 @@ export default function ReceiptModal({
                 </dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">IFSC</dt>
+                <dt className="text-muted">{tr('receipt.ifsc')}</dt>
                 <dd className="font-bold text-ink">
                   {payee.ifscCode || invoice.ifsc || '—'}
                 </dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">Order #</dt>
+                <dt className="text-muted">{tr('receipt.orderNum')}</dt>
                 <dd className="font-bold text-ink">{invoice.poNumber || '—'}</dd>
               </div>
               <div className="flex justify-between gap-2 px-4 py-3">
-                <dt className="text-muted">Date</dt>
+                <dt className="text-muted">{tr('receipt.date')}</dt>
                 <dd className="font-bold text-ink">
                   {formatDateTime(
-                    invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt
+                    invoice.paidAt || invoice.approvedAt || invoice.timestamp || invoice.createdAt,
+                    lang
                   )}
                 </dd>
               </div>
@@ -222,7 +232,7 @@ export default function ReceiptModal({
                   onClick={() => onSendSlipEmail(invoice)}
                 >
                   <Mail className="h-4 w-4" strokeWidth={2} />
-                  {isSendingEmail ? 'Emailing...' : 'Email Supplier'}
+                  {isSendingEmail ? tr('receipt.emailing') : tr('receipt.emailSupplier')}
                 </Button>
               )}
               <Button
@@ -232,10 +242,10 @@ export default function ReceiptModal({
                 onClick={handleDownloadPdf}
               >
                 <Download className="h-4 w-4" strokeWidth={2} />
-                {isDownloadingPdf ? 'Generating PDF...' : 'Download PDF'}
+                {isDownloadingPdf ? tr('receipt.generatingPdf') : tr('receipt.downloadPdf')}
               </Button>
               <Button variant="secondary" size="sm" onClick={onClose}>
-                Close
+                {tr('common.close')}
               </Button>
             </div>
           </div>
@@ -245,7 +255,7 @@ export default function ReceiptModal({
               <div>
                 <p className="font-bold text-ink">{invoice.supplierName}</p>
                 <p className="text-xs text-muted">
-                  {invoice.invoiceNumber} · {invoice.poNumber || 'No PO'}
+                  {invoice.invoiceNumber} · {invoice.poNumber || tr('common.noPo')}
                 </p>
               </div>
               <p className="text-lg font-black text-ink tabular-nums">
@@ -286,7 +296,7 @@ export default function ReceiptModal({
 
             <div className="mt-5 flex justify-end">
               <Button variant="secondary" size="sm" onClick={onClose}>
-                Close
+                {tr('common.close')}
               </Button>
             </div>
           </div>

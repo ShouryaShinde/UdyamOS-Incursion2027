@@ -16,6 +16,7 @@ import Button from './ui/Button';
 import Pill from './ui/Pill';
 import QuickAddSupplierModal from './QuickAddSupplierModal';
 import { formatINR, formatShortDate, maskAccount } from '../utils/format';
+import { useAppData } from '../context/AppDataContext';
 
 const EMPTY_SUPPLIER = {
   name: '',
@@ -51,6 +52,7 @@ export default function MasterDataDrawer({
   onReviewBankChange,
   onAddPo,
 }) {
+  const { lang, tr } = useAppData();
   const [showAddForm, setShowAddForm] = useState(false);
   const [expandedPoId, setExpandedPoId] = useState(null);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -80,7 +82,7 @@ export default function MasterDataDrawer({
       await onDeleteSupplier(supId);
       setConfirmDeleteId(null);
     } catch (err) {
-      setSupplierActionError(err?.message || 'Could not delete supplier.');
+      setSupplierActionError(err?.message || tr('drawer.errDeleteSupplier'));
     } finally {
       setDeletingId(null);
     }
@@ -97,7 +99,7 @@ export default function MasterDataDrawer({
       !supForm.accountNumber.trim() ||
       !supForm.ifscCode.trim()
     ) {
-      setFormError('Please fill all required supplier and payee bank fields.');
+      setFormError(tr('drawer.errRequiredSupplier'));
       return;
     }
 
@@ -119,7 +121,7 @@ export default function MasterDataDrawer({
       setSupForm(EMPTY_SUPPLIER);
       setShowAddForm(false);
     } catch (err) {
-      setFormError(err?.message || 'Could not save supplier.');
+      setFormError(err?.message || tr('drawer.errSaveSupplier'));
     } finally {
       setIsSaving(false);
     }
@@ -137,7 +139,7 @@ export default function MasterDataDrawer({
       .filter((it) => it.productName && it.quantity > 0);
 
     if (!poForm.supplierId || cleanItems.length === 0) {
-      setFormError('Supplier and at least one item with positive quantity are required.');
+      setFormError(tr('drawer.errRequiredPo'));
       return;
     }
 
@@ -152,7 +154,7 @@ export default function MasterDataDrawer({
       setPoForm(EMPTY_PO);
       setShowAddForm(false);
     } catch (err) {
-      setFormError(err?.message || 'Could not save purchase order.');
+      setFormError(err?.message || tr('drawer.errSavePo'));
     } finally {
       setIsSaving(false);
     }
@@ -174,19 +176,19 @@ export default function MasterDataDrawer({
         <div className="flex items-center justify-between border-b border-border bg-card px-5 py-4">
           <div>
             <h2 className="text-lg font-black text-ink">
-              {activeTab === 'suppliers' ? 'Suppliers & Payee Details' : 'Purchase orders'}
+              {activeTab === 'suppliers' ? tr('drawer.suppliersTitle') : tr('drawer.posTitle')}
             </h2>
             <p className="text-xs text-muted">
               {activeTab === 'suppliers'
-                ? `${suppliers.length} saved suppliers (mock payee details & email for slips)`
-                : `${purchaseOrders.length} purchase orders`}
+                ? tr('drawer.suppliersSub', { count: suppliers.length })
+                : tr('drawer.posSub', { count: purchaseOrders.length })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink hover:bg-brand-yellow hover:text-brand-black"
-            aria-label="Close"
+            aria-label={tr('common.close')}
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
@@ -202,7 +204,7 @@ export default function MasterDataDrawer({
               }`}
             >
               <Building2 className="h-3.5 w-3.5" strokeWidth={2} />
-              Suppliers
+              {tr('drawer.suppliersTab')}
             </button>
             <button
               type="button"
@@ -212,7 +214,7 @@ export default function MasterDataDrawer({
               }`}
             >
               <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={2} />
-              Orders
+              {tr('drawer.ordersTab')}
             </button>
           </div>
 
@@ -225,7 +227,7 @@ export default function MasterDataDrawer({
             }}
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-            {activeTab === 'suppliers' ? 'Add supplier' : 'Add order'}
+            {activeTab === 'suppliers' ? tr('drawer.addSupplier') : tr('drawer.addOrder')}
           </Button>
         </div>
 
@@ -240,10 +242,10 @@ export default function MasterDataDrawer({
 
               {activeTab === 'suppliers' ? (
                 <form onSubmit={handleSubmitSupplier} className="space-y-3">
-                  <p className="text-sm font-black text-ink">New supplier (dummy test data)</p>
+                  <p className="text-sm font-black text-ink">{tr('drawer.newSupplierTitle')}</p>
                   <input
                     required
-                    placeholder="Supplier business name *"
+                    placeholder={tr('drawer.businessName')}
                     value={supForm.name}
                     onChange={(e) => setSupForm({ ...supForm, name: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm focus:border-ink focus:outline-none"
@@ -252,13 +254,13 @@ export default function MasterDataDrawer({
                     <input
                       required
                       type="email"
-                      placeholder="Billing email *"
+                      placeholder={tr('drawer.billingEmail')}
                       value={supForm.email}
                       onChange={(e) => setSupForm({ ...supForm, email: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                     />
                     <input
-                      placeholder="10-digit phone"
+                      placeholder={tr('drawer.phone')}
                       maxLength={10}
                       value={supForm.phone}
                       onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })}
@@ -267,13 +269,13 @@ export default function MasterDataDrawer({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input
-                      placeholder="City"
+                      placeholder={tr('drawer.city')}
                       value={supForm.city}
                       onChange={(e) => setSupForm({ ...supForm, city: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm focus:border-ink focus:outline-none"
                     />
                     <input
-                      placeholder="GSTIN (optional)"
+                      placeholder={tr('drawer.gstin')}
                       value={supForm.gstin}
                       onChange={(e) => setSupForm({ ...supForm, gstin: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm uppercase focus:border-ink focus:outline-none"
@@ -281,11 +283,11 @@ export default function MasterDataDrawer({
                   </div>
 
                   <p className="pt-1 text-xs font-black uppercase tracking-wider text-muted">
-                    Supplier Bank / Payee Details (Mock)
+                    {tr('drawer.bankSectionTitle')}
                   </p>
                   <input
                     required
-                    placeholder="Account holder / beneficiary name *"
+                    placeholder={tr('drawer.holderName')}
                     value={supForm.accountHolderName}
                     onChange={(e) => setSupForm({ ...supForm, accountHolderName: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
@@ -293,14 +295,14 @@ export default function MasterDataDrawer({
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       required
-                      placeholder="Bank name *"
+                      placeholder={tr('drawer.bankName')}
                       value={supForm.bankName}
                       onChange={(e) => setSupForm({ ...supForm, bankName: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                     />
                     <input
                       required
-                      placeholder="Account number *"
+                      placeholder={tr('drawer.accountNumber')}
                       value={supForm.accountNumber}
                       onChange={(e) => setSupForm({ ...supForm, accountNumber: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
@@ -309,13 +311,13 @@ export default function MasterDataDrawer({
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       required
-                      placeholder="IFSC code *"
+                      placeholder={tr('drawer.ifscCode')}
                       value={supForm.ifscCode}
                       onChange={(e) => setSupForm({ ...supForm, ifscCode: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm uppercase text-ink focus:border-ink focus:outline-none"
                     />
                     <input
-                      placeholder="UPI ID (optional)"
+                      placeholder={tr('drawer.upiId')}
                       value={supForm.upiId}
                       onChange={(e) => setSupForm({ ...supForm, upiId: e.target.value })}
                       className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
@@ -329,23 +331,23 @@ export default function MasterDataDrawer({
                       onChange={(e) => setSupForm({ ...supForm, markVerified: e.target.checked })}
                       className="h-4 w-4 accent-[#111111]"
                     />
-                    Mark dummy payee bank details as verified now
+                    {tr('drawer.markVerified')}
                   </label>
 
                   <div className="flex justify-end gap-2 pt-1">
                     <Button variant="outline" size="sm" onClick={() => setShowAddForm(false)}>
-                      Cancel
+                      {tr('common.cancel')}
                     </Button>
                     <Button type="submit" variant="secondary" size="sm" disabled={isSaving}>
-                      {isSaving ? 'Saving...' : 'Save supplier'}
+                      {isSaving ? tr('common.saving') : tr('drawer.saveSupplier')}
                     </Button>
                   </div>
                 </form>
               ) : (
                 <form onSubmit={handleSubmitPo} className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-black text-ink">New purchase order</p>
-                    <Pill variant="yellow" size="sm">Order # Auto-generated</Pill>
+                    <p className="text-sm font-black text-ink">{tr('drawer.newPoTitle')}</p>
+                    <Pill variant="yellow" size="sm">{tr('drawer.orderAutoGenerated')}</Pill>
                   </div>
                   <select
                     required
@@ -353,7 +355,7 @@ export default function MasterDataDrawer({
                     onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })}
                     className="min-h-[42px] w-full rounded-xl border border-border bg-surface px-3 text-sm text-ink focus:border-ink focus:outline-none"
                   >
-                    <option value="">Select supplier *</option>
+                    <option value="">{tr('drawer.selectSupplier')}</option>
                     {suppliers.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -363,7 +365,7 @@ export default function MasterDataDrawer({
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-muted">Order items</span>
+                      <span className="text-xs font-bold text-muted">{tr('drawer.orderItems')}</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -374,14 +376,14 @@ export default function MasterDataDrawer({
                         }
                         className="cursor-pointer text-xs font-bold text-ink underline"
                       >
-                        + Add item
+                        {tr('drawer.addItem')}
                       </button>
                     </div>
                     {poForm.items.map((item, idx) => (
                       <div key={idx} className="grid grid-cols-12 gap-2">
                         <input
                           required
-                          placeholder="Item name *"
+                          placeholder={tr('drawer.itemName')}
                           value={item.productName}
                           onChange={(e) => {
                             const next = [...poForm.items];
@@ -395,7 +397,7 @@ export default function MasterDataDrawer({
                           type="number"
                           min="0.01"
                           step="any"
-                          placeholder="Qty *"
+                          placeholder={tr('drawer.qty')}
                           value={item.quantity}
                           onChange={(e) => {
                             const next = [...poForm.items];
@@ -409,7 +411,7 @@ export default function MasterDataDrawer({
                           type="number"
                           min="0"
                           step="any"
-                          placeholder="Rate (₹) *"
+                          placeholder={tr('drawer.rate')}
                           value={item.unitPrice}
                           onChange={(e) => {
                             const next = [...poForm.items];
@@ -428,7 +430,7 @@ export default function MasterDataDrawer({
                             }))
                           }
                           className="col-span-1 flex min-h-[40px] cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted disabled:opacity-40"
-                          aria-label="Remove PO item"
+                          aria-label={tr('drawer.removePoItemAria')}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -439,7 +441,7 @@ export default function MasterDataDrawer({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold text-muted">
-                        Expected delivery (optional)
+                        {tr('drawer.expectedDelivery')}
                       </label>
                       <input
                         type="date"
@@ -452,7 +454,7 @@ export default function MasterDataDrawer({
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold text-muted">
-                        Tax Rate (%)
+                        {tr('drawer.taxRate')}
                       </label>
                       <input
                         type="number"
@@ -478,15 +480,17 @@ export default function MasterDataDrawer({
                         );
                         const rate = Math.max(0, Math.min(100, Number(poForm.taxRatePercent) || 0));
                         const tax = Math.round((Math.round(sub * 100) * rate) / 100) / 100;
-                        return `Total: ${formatINR(sub + tax)}${rate > 0 ? ` (incl. ${rate}% tax)` : ''}`;
+                        return rate > 0
+                          ? tr('drawer.totalWithTax', { amount: formatINR(sub + tax), rate })
+                          : tr('drawer.total', { amount: formatINR(sub + tax) });
                       })()}
                     </span>
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" onClick={() => setShowAddForm(false)}>
-                        Cancel
+                        {tr('common.cancel')}
                       </Button>
                       <Button type="submit" variant="secondary" size="sm" disabled={isSaving}>
-                        {isSaving ? 'Saving...' : 'Save order'}
+                        {isSaving ? tr('common.saving') : tr('drawer.saveOrder')}
                       </Button>
                     </div>
                   </div>
@@ -498,9 +502,9 @@ export default function MasterDataDrawer({
           {activeTab === 'suppliers' ? (
             suppliers.length === 0 ? (
               <div className="rounded-2xl border border-border bg-card p-8 text-center">
-                <p className="text-sm font-bold text-ink">No suppliers saved yet</p>
+                <p className="text-sm font-bold text-ink">{tr('drawer.noSuppliersTitle')}</p>
                 <p className="mt-1 text-xs text-muted">
-                  Add a supplier with dummy bank details and email to verify bills and send payment slips.
+                  {tr('drawer.noSuppliersDesc')}
                 </p>
               </div>
             ) : (
@@ -520,7 +524,7 @@ export default function MasterDataDrawer({
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-black text-ink">{sup.name}</p>
                           {sup.isActive === false && (
-                            <Pill variant="muted" size="sm">Inactive</Pill>
+                            <Pill variant="muted" size="sm">{tr('common.inactive')}</Pill>
                           )}
                         </div>
                         <p className="text-xs text-muted">
@@ -531,12 +535,12 @@ export default function MasterDataDrawer({
                         {sup.isVerified ? (
                           <Pill variant="green" size="sm">
                             <ShieldCheck className="h-3 w-3" strokeWidth={2.3} />
-                            Verified
+                            {tr('common.verified')}
                           </Pill>
                         ) : (
                           <Pill variant="red" size="sm">
                             <ShieldAlert className="h-3 w-3" strokeWidth={2.3} />
-                            Unverified
+                            {tr('common.unverified')}
                           </Pill>
                         )}
                         {onUpdateSupplier && (
@@ -548,8 +552,8 @@ export default function MasterDataDrawer({
                               setEditingSupplier(sup);
                             }}
                             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-ink hover:bg-brand-yellow hover:text-brand-black"
-                            title="Edit supplier"
-                            aria-label={`Edit ${sup.name}`}
+                            title={tr('drawer.editSupplier')}
+                            aria-label={`${tr('common.edit')} ${sup.name}`}
                           >
                             <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
                           </button>
@@ -562,8 +566,8 @@ export default function MasterDataDrawer({
                               setConfirmDeleteId((prev) => (prev === sup.id ? null : sup.id));
                             }}
                             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-muted hover:border-red-400 hover:bg-red-50 hover:text-red-700"
-                            title="Delete supplier"
-                            aria-label={`Delete ${sup.name}`}
+                            title={tr('drawer.deleteSupplier')}
+                            aria-label={`${tr('common.delete')} ${sup.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
                           </button>
@@ -573,14 +577,14 @@ export default function MasterDataDrawer({
 
                     {confirmDeleteId === sup.id && (
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900">
-                        <span className="font-bold">Delete {sup.name}?</span>
+                        <span className="font-bold">{tr('drawer.deleteConfirm', { name: sup.name })}</span>
                         <div className="flex gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => setConfirmDeleteId(null)}
                           >
-                            Cancel
+                            {tr('common.cancel')}
                           </Button>
                           <Button
                             variant="secondary"
@@ -588,14 +592,14 @@ export default function MasterDataDrawer({
                             disabled={deletingId === sup.id}
                             onClick={() => handleConfirmDeleteSupplier(sup.id)}
                           >
-                            {deletingId === sup.id ? 'Deleting...' : 'Confirm Delete'}
+                            {deletingId === sup.id ? tr('common.deleting') : tr('drawer.confirmDelete')}
                           </Button>
                         </div>
                       </div>
                     )}
                     <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface p-3 text-xs">
                       <div>
-                        <span className="text-muted">Payee &amp; Bank</span>
+                        <span className="text-muted">{tr('drawer.payeeAndBank')}</span>
                         <p className="font-bold text-ink">
                           {sup.accountHolderName || sup.name}
                         </p>
@@ -604,7 +608,7 @@ export default function MasterDataDrawer({
                         </p>
                       </div>
                       <div>
-                        <span className="text-muted">IFSC / UPI</span>
+                        <span className="text-muted">{tr('drawer.ifscUpi')}</span>
                         <p className="font-bold text-ink">{sup.ifsc || '—'}</p>
                         <p className="truncate text-muted">
                           {sup.upiId || sup.gstin || '—'}
@@ -613,10 +617,13 @@ export default function MasterDataDrawer({
                     </div>
 
                     {sup.pendingBankEntry && onReviewBankChange && (
-                      <div className="mt-3 rounded-xl border border-[#111111] bg-[#FFF4C2] p-3 text-xs">
-                        <p className="font-bold text-[#111111]">
-                          Pending bank verification: {sup.pendingBankEntry.bankName}{' '}
-                          {maskAccount(sup.pendingBankEntry.accountNumber)} ({sup.pendingBankEntry.ifscCode})
+                      <div className="mt-3 rounded-xl border border-ink bg-brand-yellow-soft p-3 text-xs">
+                        <p className="font-bold text-ink">
+                          {tr('drawer.pendingBankVerify', {
+                            bank: sup.pendingBankEntry.bankName,
+                            account: maskAccount(sup.pendingBankEntry.accountNumber),
+                            ifsc: sup.pendingBankEntry.ifscCode,
+                          })}
                         </p>
                         <div className="mt-2 flex gap-2">
                           <Button
@@ -627,7 +634,7 @@ export default function MasterDataDrawer({
                             }
                           >
                             <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                            Verify Bank Details
+                            {tr('drawer.verifyBankBtn')}
                           </Button>
                           <Button
                             variant="outline"
@@ -636,7 +643,7 @@ export default function MasterDataDrawer({
                               onReviewBankChange(sup.id, sup.pendingBankEntry._id, 'rejected')
                             }
                           >
-                            Reject
+                            {tr('drawer.reject')}
                           </Button>
                         </div>
                       </div>
@@ -647,9 +654,9 @@ export default function MasterDataDrawer({
             )
           ) : purchaseOrders.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-8 text-center">
-              <p className="text-sm font-bold text-ink">No purchase orders yet</p>
+              <p className="text-sm font-bold text-ink">{tr('drawer.noPosTitle')}</p>
               <p className="mt-1 text-xs text-muted">
-                Add an order to compare prices and quantities on supplier bills.
+                {tr('drawer.noPosDesc')}
               </p>
             </div>
           ) : (
@@ -657,6 +664,7 @@ export default function MasterDataDrawer({
               {purchaseOrders.map((po) => {
                 const expanded = expandedPoId === po.id;
                 const items = Array.isArray(po.items) ? po.items : [];
+                const statusKey = po.orderStatus || po.status || 'pending';
                 return (
                   <div
                     key={po.id}
@@ -684,14 +692,15 @@ export default function MasterDataDrawer({
                             }
                             size="sm"
                           >
-                            {(po.orderStatus || po.status || 'pending').replace(/_/g, ' ')}
+                            {tr(`status.${statusKey}`) || statusKey.replace(/_/g, ' ')}
                           </Pill>
                         </div>
                         <p className="mt-1 truncate text-xs font-bold text-muted">
                           {po.supplierName}
                         </p>
                         <p className="text-[11px] text-muted">
-                          {formatShortDate(po.date || po.createdAt)} · {items.length} items
+                          {formatShortDate(po.date || po.createdAt, lang)} ·{' '}
+                          {tr('drawer.itemsCount', { count: items.length })}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -719,7 +728,7 @@ export default function MasterDataDrawer({
                         ))}
                         {Number(po.taxRatePercent) > 0 && (
                           <div className="flex justify-between gap-2 border-t border-border pt-2 text-muted">
-                            <span>Tax ({po.taxRatePercent}%)</span>
+                            <span>{tr('drawer.taxLabel', { rate: po.taxRatePercent })}</span>
                             <span className="font-bold text-ink tabular-nums">
                               {formatINR(po.taxAmount)}
                             </span>

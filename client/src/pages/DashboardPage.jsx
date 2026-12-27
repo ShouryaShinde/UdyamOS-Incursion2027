@@ -37,22 +37,22 @@ function SalesTooltip({ active, payload, label }) {
   );
 }
 
-function StatusBadge({ decision, paymentStatus }) {
+function StatusBadge({ decision, paymentStatus, tr }) {
   if (decision === 'PAID') {
-    return <Pill variant="green" size="sm">Paid</Pill>;
+    return <Pill variant="green" size="sm">{tr('status.paid')}</Pill>;
   }
   if (decision === 'APPROVED') {
-    return <Pill variant="yellow" size="sm">Approved</Pill>;
+    return <Pill variant="yellow" size="sm">{tr('status.approved')}</Pill>;
   }
   if (decision === 'PROCESSING') {
-    return <Pill variant="blue" size="sm">Processing</Pill>;
+    return <Pill variant="blue" size="sm">{tr('status.processing')}</Pill>;
   }
   if (decision === 'HELD') {
-    return <Pill variant="softYellow" size="sm">Needs check</Pill>;
+    return <Pill variant="softYellow" size="sm">{tr('status.needsCheck')}</Pill>;
   }
   return (
     <Pill variant="red" size="sm">
-      {paymentStatus === 'failed' ? 'Failed' : 'Rejected'}
+      {paymentStatus === 'failed' ? tr('status.failed') : tr('status.rejected')}
     </Pill>
   );
 }
@@ -66,12 +66,14 @@ export default function DashboardPage() {
     pendingInvoices,
     invoices,
     budget,
+    lang,
+    tr,
     isLoading,
     error,
     refreshAll,
   } = useAppData();
 
-  if (isLoading) return <LoadingState label="Loading your dashboard..." />;
+  if (isLoading) return <LoadingState label={tr('dashboard.loading')} />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
   const budgetLeft = budget
@@ -80,35 +82,45 @@ export default function DashboardPage() {
       : Math.max(0, budget.limit - (budget.reserved || 0) - budget.spent)
     : 0;
   const recentInvoices = invoices.slice(0, 5);
+  const localizedWeeklySales = weeklySales.map((row) => ({
+    ...row,
+    day: tr(`days.${row.day}`) || row.day,
+  }));
   const lowPreview =
     lowStockItems.length > 0
-      ? `${lowStockItems
-          .slice(0, 2)
-          .map((i) => i.name)
-          .join(' and ')} ${lowStockItems.length > 2 ? `and ${lowStockItems.length - 2} more ` : ''}are running low.`
-      : 'No low-stock alerts right now.';
+      ? tr('dashboard.aiLowSummary', {
+          items: `${lowStockItems
+            .slice(0, 2)
+            .map((i) => i.name)
+            .join(', ')}${
+            lowStockItems.length > 2
+              ? ` ${tr('dashboard.aiLowMore', { count: lowStockItems.length - 2 })}`
+              : ''
+          }`,
+        })
+      : tr('dashboard.aiLowNone');
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Pill>Dashboard</Pill>
+          <Pill>{tr('dashboard.pill')}</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
-            Built around your day
+            {tr('dashboard.title')}
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Quick look at today&apos;s sales, low stock, and recent bills.
+            {tr('dashboard.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
           <Button variant="primary" onClick={() => navigate('/upload')}>
             <Camera className="h-4 w-4" strokeWidth={2.2} />
-            Upload Invoice
+            {tr('dashboard.uploadInvoice')}
           </Button>
           <Button variant="secondary" onClick={() => navigate('/ask-ai')}>
             <MessageSquare className="h-4 w-4" strokeWidth={2.2} />
-            Ask AI
+            {tr('dashboard.askAi')}
           </Button>
         </div>
       </div>
@@ -116,7 +128,7 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-muted">Sales today</span>
+            <span className="text-sm font-bold text-muted">{tr('dashboard.salesToday')}</span>
             <IconCircle icon={IndianRupee} size="sm" />
           </div>
           <p className="mt-3 text-3xl font-black text-ink tabular-nums">
@@ -127,11 +139,11 @@ export default function DashboardPage() {
         <Link to="/stock?filter=low" className="block">
           <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-muted">Low stock</span>
+              <span className="text-sm font-bold text-muted">{tr('dashboard.lowStock')}</span>
               <IconCircle icon={AlertTriangle} size="sm" />
             </div>
             <p className="mt-3 text-3xl font-black text-ink tabular-nums">
-              {lowStockItems.length} {lowStockItems.length === 1 ? 'item' : 'items'}
+              {lowStockItems.length} {lowStockItems.length === 1 ? tr('common.item') : tr('common.items')}
             </p>
           </Card>
         </Link>
@@ -139,11 +151,11 @@ export default function DashboardPage() {
         <Link to="/invoices" className="block">
           <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-muted">Needs check</span>
+              <span className="text-sm font-bold text-muted">{tr('dashboard.needsCheck')}</span>
               <IconCircle icon={Clock} size="sm" />
             </div>
             <p className="mt-3 text-3xl font-black text-ink tabular-nums">
-              {pendingInvoices.length} {pendingInvoices.length === 1 ? 'bill' : 'bills'}
+              {pendingInvoices.length} {pendingInvoices.length === 1 ? tr('common.bill') : tr('common.bills')}
             </p>
           </Card>
         </Link>
@@ -151,11 +163,11 @@ export default function DashboardPage() {
         <Link to="/invoices" className="block">
           <Card className="h-full p-5 transition-colors hover:border-ink">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-muted">Weekly budget left</span>
+              <span className="text-sm font-bold text-muted">{tr('dashboard.weeklyBudgetLeft')}</span>
               <IconCircle icon={Wallet} size="sm" />
             </div>
             <p className="mt-3 text-3xl font-black text-ink tabular-nums">
-              {budget ? formatINR(budgetLeft) : 'Set cap'}
+              {budget ? formatINR(budgetLeft) : tr('dashboard.setCap')}
             </p>
           </Card>
         </Link>
@@ -165,20 +177,20 @@ export default function DashboardPage() {
         <Card className="p-5 sm:p-6 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-black text-ink">Sales dashboard</h2>
-              <p className="text-xs text-muted">Weekly sales (Mon – Sun)</p>
+              <h2 className="text-xl font-black text-ink">{tr('dashboard.salesChartTitle')}</h2>
+              <p className="text-xs text-muted">{tr('dashboard.salesChartSubtitle')}</p>
             </div>
-            <Pill variant="white" size="sm">This week</Pill>
+            <Pill variant="white" size="sm">{tr('dashboard.thisWeek')}</Pill>
           </div>
 
-          {weeklySales.length === 0 ? (
+          {localizedWeeklySales.length === 0 ? (
             <div className="mt-6 rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
-              No sales recorded yet this week.
+              {tr('dashboard.noSalesWeek')}
             </div>
           ) : (
             <div className="mt-6 h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weeklySales} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <BarChart data={localizedWeeklySales} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                   <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="day"
@@ -207,10 +219,10 @@ export default function DashboardPage() {
 
         <Card className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div>
-            <h2 className="text-xl font-black text-ink">AI assistant</h2>
+            <h2 className="text-xl font-black text-ink">{tr('dashboard.aiAssistant')}</h2>
             <div className="mt-5 space-y-3">
               <div className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-brand-yellow px-4 py-2.5 text-sm font-bold text-brand-black">
-                Which products are low?
+                {tr('dashboard.aiSampleQ')}
               </div>
               <div className="w-fit max-w-[95%] rounded-2xl rounded-tl-sm border border-border bg-surface px-4 py-3 text-sm text-ink">
                 {lowPreview}
@@ -223,7 +235,7 @@ export default function DashboardPage() {
             className="mt-6 w-full"
             onClick={() => navigate('/ask-ai')}
           >
-            Open Ask AI
+            {tr('dashboard.openAskAi')}
             <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
           </Button>
         </Card>
@@ -235,12 +247,12 @@ export default function DashboardPage() {
             <PhoneScanSvg className="hidden h-24 w-36 shrink-0 sm:block" />
             <div>
               <p className="text-xl font-black text-white sm:text-2xl">
-                AI reads.{' '}
-                <span className="text-brand-yellow">The backend decides.</span>{' '}
-                You confirm.
+                {tr('brand.pillLinePre')}{' '}
+                <span className="text-brand-yellow">{tr('brand.pillLineHighlight')}</span>{' '}
+                {tr('brand.pillLinePost')}
               </p>
               <p className="mt-1 text-sm text-[#CCCCCC]">
-                Upload a photo of any bill — stock only updates after you confirm.
+                {tr('dashboard.bannerSub')}
               </p>
             </div>
           </div>
@@ -249,7 +261,7 @@ export default function DashboardPage() {
             className="shrink-0"
             onClick={() => navigate('/upload')}
           >
-            Upload a bill
+            {tr('dashboard.uploadBill')}
             <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
           </Button>
         </div>
@@ -257,12 +269,12 @@ export default function DashboardPage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl font-black text-ink">Recent invoices</h2>
+          <h2 className="text-xl font-black text-ink">{tr('dashboard.recentInvoices')}</h2>
           <Link
             to="/invoices"
             className="inline-flex items-center gap-1 text-sm font-bold text-ink underline decoration-brand-yellow decoration-2 underline-offset-4 hover:opacity-80"
           >
-            View all
+            {tr('dashboard.viewAll')}
             <ArrowRight className="h-4 w-4" strokeWidth={2} />
           </Link>
         </div>
@@ -270,9 +282,9 @@ export default function DashboardPage() {
         {recentInvoices.length === 0 ? (
           <EmptyState
             useIllustration
-            title="No invoices yet"
-            description="Upload your first supplier bill to start tracking payments and stock."
-            actionLabel="Upload Invoice"
+            title={tr('dashboard.noInvoicesTitle')}
+            description={tr('dashboard.noInvoicesDesc')}
+            actionLabel={tr('dashboard.uploadInvoice')}
             onAction={() => navigate('/upload')}
           />
         ) : (
@@ -281,11 +293,11 @@ export default function DashboardPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-surface text-xs font-bold uppercase tracking-wider text-muted">
-                    <th className="px-5 py-3.5">Supplier</th>
-                    <th className="px-4 py-3.5">Invoice #</th>
-                    <th className="px-4 py-3.5">Date</th>
-                    <th className="px-4 py-3.5 text-right">Amount</th>
-                    <th className="px-5 py-3.5 text-right">Status</th>
+                    <th className="px-5 py-3.5">{tr('dashboard.colSupplier')}</th>
+                    <th className="px-4 py-3.5">{tr('dashboard.colInvoice')}</th>
+                    <th className="px-4 py-3.5">{tr('dashboard.colDate')}</th>
+                    <th className="px-4 py-3.5 text-right">{tr('dashboard.colAmount')}</th>
+                    <th className="px-5 py-3.5 text-right">{tr('dashboard.colStatus')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -305,13 +317,13 @@ export default function DashboardPage() {
                         {inv.invoiceNumber}
                       </td>
                       <td className="px-4 py-3.5 text-muted">
-                        {formatDateTime(inv.timestamp || inv.createdAt)}
+                        {formatDateTime(inv.timestamp || inv.createdAt, lang)}
                       </td>
                       <td className="px-4 py-3.5 text-right font-black text-ink tabular-nums">
                         {formatINR(inv.amount)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
+                        <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} tr={tr} />
                       </td>
                     </tr>
                   ))}
@@ -332,7 +344,7 @@ export default function DashboardPage() {
                       {inv.supplierName}
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
-                      {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt)}
+                      {inv.invoiceNumber} · {formatDateTime(inv.timestamp || inv.createdAt, lang)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
@@ -340,7 +352,7 @@ export default function DashboardPage() {
                       {formatINR(inv.amount)}
                     </p>
                     <div className="mt-1">
-                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} />
+                      <StatusBadge decision={inv.decision} paymentStatus={inv.paymentStatus} tr={tr} />
                     </div>
                   </div>
                 </button>

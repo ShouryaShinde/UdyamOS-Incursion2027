@@ -27,6 +27,7 @@ export default function StockPage() {
     stock,
     suppliers,
     purchaseOrders,
+    tr,
     isLoading,
     error,
     refreshAll,
@@ -119,30 +120,30 @@ export default function StockPage() {
     }
   };
 
-  if (isLoading) return <LoadingState label="Loading your stock..." />;
+  if (isLoading) return <LoadingState label={tr('stock.loading')} />;
   if (error) return <ErrorState message={error} onRetry={refreshAll} />;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <Pill>Smart Stock</Pill>
+          <Pill>{tr('stock.pill')}</Pill>
           <h1 className="mt-3 text-3xl font-black tracking-[-0.02em] text-ink sm:text-4xl">
-            Your live stock
+            {tr('stock.title')}
           </h1>
           <p className="mt-1 text-sm text-muted sm:text-base">
-            Accurate stock needs opening stock and purchases, not sales bills alone.
+            {tr('stock.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
           <Button variant="primary" onClick={() => openModal('purchase')}>
             <Plus className="h-4 w-4" strokeWidth={2.3} />
-            Add purchase
+            {tr('stock.addPurchase')}
           </Button>
           <Button variant="secondary" onClick={() => openModal('opening')}>
             <PackagePlus className="h-4 w-4" strokeWidth={2.2} />
-            Opening stock
+            {tr('stock.openingStock')}
           </Button>
           <Button
             variant="outline"
@@ -152,25 +153,25 @@ export default function StockPage() {
             }}
           >
             <Building2 className="h-4 w-4" strokeWidth={2} />
-            Suppliers &amp; Orders
+            {tr('stock.suppliersAndOrders')}
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-5">
-          <p className="text-sm font-bold text-muted">Total items</p>
+          <p className="text-sm font-bold text-muted">{tr('stock.totalItems')}</p>
           <p className="mt-2 text-3xl font-black text-ink tabular-nums">{stock.length}</p>
         </Card>
         <Card className="p-5">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-bold text-muted">Low stock alerts</p>
+            <p className="text-sm font-bold text-muted">{tr('stock.lowStockAlerts')}</p>
             <IconCircle icon={AlertTriangle} size="sm" />
           </div>
           <p className="mt-2 text-3xl font-black text-ink tabular-nums">{lowCount}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-bold text-muted">Estimated stock value</p>
+          <p className="text-sm font-bold text-muted">{tr('stock.estimatedValue')}</p>
           <p className="mt-2 text-3xl font-black text-ink tabular-nums">
             {formatINR(totalValue)}
           </p>
@@ -181,9 +182,9 @@ export default function StockPage() {
         <div className="flex flex-col gap-3 border-b border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
             {[
-              { key: 'ALL', label: `All (${stock.length})` },
-              { key: 'LOW', label: `Low stock (${lowCount})` },
-              { key: 'OK', label: `In stock (${stock.length - lowCount})` },
+              { key: 'ALL', label: tr('stock.filterAll', { count: stock.length }) },
+              { key: 'LOW', label: tr('stock.filterLow', { count: lowCount }) },
+              { key: 'OK', label: tr('stock.filterOk', { count: stock.length - lowCount }) },
             ].map((item) => (
               <button
                 key={item.key}
@@ -209,7 +210,7 @@ export default function StockPage() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search items or category..."
+              placeholder={tr('stock.searchPlaceholder')}
               className="min-h-[42px] w-full rounded-xl border border-border bg-card pl-10 pr-3 text-sm text-ink placeholder:text-muted focus:border-ink focus:bg-surface focus:outline-none"
             />
           </div>
@@ -219,13 +220,13 @@ export default function StockPage() {
           <div className="p-6">
             <EmptyState
               icon={Package}
-              title={stock.length === 0 ? 'No stock added yet' : 'No matching items'}
+              title={stock.length === 0 ? tr('stock.emptyTitle') : tr('stock.emptyNoMatchTitle')}
               description={
                 stock.length === 0
-                  ? 'Add opening stock or your first purchase to start tracking quantities.'
-                  : 'Try another search word or switch filters.'
+                  ? tr('stock.emptyDesc')
+                  : tr('stock.emptyNoMatchDesc')
               }
-              actionLabel={stock.length === 0 ? 'Add opening stock' : undefined}
+              actionLabel={stock.length === 0 ? tr('stock.addOpeningCta') : undefined}
               onAction={stock.length === 0 ? () => openModal('opening') : undefined}
             />
           </div>
@@ -235,13 +236,13 @@ export default function StockPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-card text-xs font-bold uppercase tracking-wider text-muted">
-                    <th className="px-5 py-3.5">Product</th>
-                    <th className="px-4 py-3.5">Category</th>
-                    <th className="px-4 py-3.5 text-right">In stock</th>
-                    <th className="px-4 py-3.5 text-right">Price</th>
-                    <th className="px-4 py-3.5 text-right">Value</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Action</th>
+                    <th className="px-5 py-3.5">{tr('stock.colProduct')}</th>
+                    <th className="px-4 py-3.5">{tr('stock.colCategory')}</th>
+                    <th className="px-4 py-3.5 text-right">{tr('stock.colInStock')}</th>
+                    <th className="px-4 py-3.5 text-right">{tr('stock.colPrice')}</th>
+                    <th className="px-4 py-3.5 text-right">{tr('stock.colValue')}</th>
+                    <th className="px-4 py-3.5">{tr('stock.colStatus')}</th>
+                    <th className="px-5 py-3.5 text-right">{tr('stock.colAction')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border bg-surface">
@@ -252,7 +253,7 @@ export default function StockPage() {
                         <td className="px-5 py-3.5">
                           <p className="font-bold text-ink">{item.name}</p>
                           <p className="text-xs text-muted">
-                            {item.sku} · Reorder at {item.reorderLevel} {item.unit}
+                            {item.sku} · {tr('stock.reorderAt', { qty: item.reorderLevel, unit: item.unit })}
                           </p>
                         </td>
                         <td className="px-4 py-3.5 text-muted">{item.category}</td>
@@ -267,9 +268,9 @@ export default function StockPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           {isLow ? (
-                            <Pill variant="yellow" size="sm">Low stock</Pill>
+                            <Pill variant="yellow" size="sm">{tr('status.lowStock')}</Pill>
                           ) : (
-                            <Pill variant="green" size="sm">In stock</Pill>
+                            <Pill variant="green" size="sm">{tr('status.inStock')}</Pill>
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
@@ -278,7 +279,7 @@ export default function StockPage() {
                             size="sm"
                             onClick={() => openModal('purchase', item.id)}
                           >
-                            + Restock
+                            {tr('stock.restock')}
                           </Button>
                         </td>
                       </tr>
@@ -301,9 +302,9 @@ export default function StockPage() {
                         </p>
                       </div>
                       {isLow ? (
-                        <Pill variant="yellow" size="sm">Low</Pill>
+                        <Pill variant="yellow" size="sm">{tr('status.low')}</Pill>
                       ) : (
-                        <Pill variant="green" size="sm">OK</Pill>
+                        <Pill variant="green" size="sm">{tr('status.ok')}</Pill>
                       )}
                     </div>
                     <div className="flex items-center justify-between">
@@ -315,7 +316,7 @@ export default function StockPage() {
                         size="sm"
                         onClick={() => openModal('purchase', item.id)}
                       >
-                        + Restock
+                        {tr('stock.restock')}
                       </Button>
                     </div>
                   </div>
@@ -335,13 +336,13 @@ export default function StockPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-black text-ink">
-                {entryModal.mode === 'opening' ? 'Add opening stock' : 'Add purchase'}
+                {entryModal.mode === 'opening' ? tr('stock.modalOpeningTitle') : tr('stock.modalPurchaseTitle')}
               </h2>
               <button
                 type="button"
                 onClick={() => setEntryModal({ open: false, mode: 'purchase', stockId: '' })}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border text-ink hover:bg-card"
-                aria-label="Close"
+                aria-label={tr('common.close')}
               >
                 <X className="h-4 w-4" strokeWidth={2} />
               </button>
@@ -350,7 +351,7 @@ export default function StockPage() {
             <form onSubmit={handleSaveEntry} className="mt-5 space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="stock-select" className="block text-sm font-bold text-ink">
-                  Choose item
+                  {tr('stock.chooseItem')}
                 </label>
                 <select
                   id="stock-select"
@@ -366,10 +367,10 @@ export default function StockPage() {
                   }}
                   className="min-h-[46px] w-full rounded-xl border border-border bg-surface px-3 text-sm font-bold text-ink focus:border-ink focus:outline-none"
                 >
-                  <option value="">+ Add a new product</option>
+                  <option value="">{tr('stock.addNewProduct')}</option>
                   {stock.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} (Now: {s.qty} {s.unit})
+                      {s.name} ({tr('stock.nowLabel', { qty: s.qty, unit: s.unit })})
                     </option>
                   ))}
                 </select>
@@ -380,23 +381,23 @@ export default function StockPage() {
                   <Input
                     id="new-item-name"
                     required
-                    label="Product name"
-                    placeholder="Enter product name"
+                    label={tr('stock.productName')}
+                    placeholder={tr('stock.productPlaceholder')}
                     value={form.newName}
                     onChange={(e) => setForm({ ...form, newName: e.target.value })}
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <Input
                       id="new-item-category"
-                      label="Category"
-                      placeholder="Category"
+                      label={tr('stock.category')}
+                      placeholder={tr('stock.category')}
                       value={form.category}
                       onChange={(e) => setForm({ ...form, category: e.target.value })}
                     />
                     <Input
                       id="new-item-unit"
-                      label="Unit"
-                      placeholder="Unit"
+                      label={tr('stock.unit')}
+                      placeholder={tr('stock.unit')}
                       value={form.unit}
                       onChange={(e) => setForm({ ...form, unit: e.target.value })}
                     />
@@ -410,7 +411,7 @@ export default function StockPage() {
                   type="number"
                   min="1"
                   required
-                  label={entryModal.mode === 'opening' ? 'Opening qty' : 'Qty purchased'}
+                  label={entryModal.mode === 'opening' ? tr('stock.openingQty') : tr('stock.qtyPurchased')}
                   placeholder="0"
                   value={form.qty}
                   onChange={(e) => setForm({ ...form, qty: e.target.value })}
@@ -419,7 +420,7 @@ export default function StockPage() {
                   id="entry-price"
                   type="number"
                   min="0"
-                  label="Unit price (₹)"
+                  label={tr('stock.unitPrice')}
                   placeholder="0"
                   value={form.unitPrice}
                   onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
@@ -431,10 +432,10 @@ export default function StockPage() {
                   variant="outline"
                   onClick={() => setEntryModal({ open: false, mode: 'purchase', stockId: '' })}
                 >
-                  Cancel
+                  {tr('common.cancel')}
                 </Button>
                 <Button type="submit" variant="primary" disabled={isSaving}>
-                  {isSaving ? 'Saving...' : 'Save stock'}
+                  {isSaving ? tr('common.saving') : tr('stock.saveStock')}
                 </Button>
               </div>
             </form>

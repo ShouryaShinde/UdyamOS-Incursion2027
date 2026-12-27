@@ -3,13 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // Apply the saved palette before the first paint.
+      // Apply the saved palette and language before the first paint.
       try {
         if (localStorage.getItem('udyamos_theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark';
         }
+        var savedLang = localStorage.getItem('udyamos_lang');
+        if (savedLang === 'en' || savedLang === 'hi' || savedLang === 'mr') {
+          document.documentElement.lang = savedLang;
+        }
       } catch {
-        // Storage may be disabled. Keep the light default.
+        // Storage may be disabled. Keep the light/English default.
       }
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
