@@ -25,12 +25,16 @@ const LEGACY_UPLOAD_DIR = path.resolve(__dirname, "uploads");
 
 const app = express();
 
+
 const allowedOrigins = new Set(
     (process.env.CLIENT_URL || "")
         .split(",")
-        .map((s) => s.trim())
+        .map((s) => s.trim().replace(/\/$/, ""))
         .filter(Boolean)
 );
+
+allowedOrigins.add("https://udyam-os-incursion2027.vercel.app");
+
 if (process.env.NODE_ENV !== "production") {
     allowedOrigins.add("http://localhost:5173");
     allowedOrigins.add("http://127.0.0.1:5173");
@@ -42,10 +46,12 @@ app.use(cors({
         if (!origin || allowedOrigins.has(origin)) {
             return callback(null, true);
         }
+
         return callback(new Error(`CORS origin not allowed: ${origin}`));
     },
     credentials: true
 }));
+
 app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
